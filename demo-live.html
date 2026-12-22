@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOWER 100 // Live 60-FPS AI Survival Prototype (Claude vs GPT vs Gemini)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2'%3E%3Crect x='4' y='4' width='16' height='16' rx='2' fill='%23070b12'/%3E%3Ccircle cx='12' cy='12' r='4' stroke='%23f59e0b'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #05080e;
+      --pill-bg: rgba(8, 13, 22, 0.80);
+      --pill-border: rgba(148, 163, 184, 0.24);
+      --claude: #f59e0b;
+      --gpt: #10b981;
+      --gemini: #38bdf8;
+      --zombie: #ef4444;
+      --gold: #facc15;
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+      --font-mono: "Consolas", "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    #simCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+    }
+
+    /* MINIMALIST SINGLE TOP PILL ONLY */
+    .top-pill-wrap {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: calc(100vw - 16px);
+      pointer-events: none;
+    }
+
+    .top-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .tp-item { display: inline-flex; align-items: center; gap: 6px; }
+    .tp-sep { color: rgba(148, 163, 184, 0.35); font-weight: 400; }
+    .tp-day { color: #ffffff; }
+    .tp-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .d-claude { background: var(--claude); box-shadow: 0 0 8px var(--claude); }
+    .d-gpt { background: var(--gpt); box-shadow: 0 0 8px var(--gpt); }
+    .d-gemini { background: var(--gemini); box-shadow: 0 0 8px var(--gemini); }
+    .d-zombie { background: var(--zombie); box-shadow: 0 0 8px var(--zombie); }
+
+    .c-claude { color: #fcd34d; }
+    .c-gpt { color: #6ee7b7; }
+    .c-gemini { color: #7dd3fc; }
+    .c-zombie { color: #fca5a5; }
+    .c-seats { color: #fef08a; }
+
+    /* DISCREET BOTTOM CONTROLS */
+    .bottom-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(7, 11, 19, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .ctl-btn {
+      background: rgba(20, 30, 46, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .ctl-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--gemini);
+      color: #fff;
+    }
+
+    .ctl-btn.on {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: var(--gpt);
+      color: #a7f3d0;
+    }
+
+    .progress-mini {
+      width: 90px;
+      height: 5px;
+      border-radius: 4px;
+      background: rgba(51, 65, 85, 0.7);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .progress-mini-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      border-radius: 4px;
+    }
+
+    /* YOUTUBE VIEW MODE (hides controls for pure video framing) */
+    body.yt-view .bottom-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(20px);
+    }
+
+    .yt-restore {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      z-index: 25;
+      display: none;
+      background: rgba(8, 13, 22, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: rgba(226, 232, 240, 0.75);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    body.yt-view .yt-restore {
+      display: block;
+    }
+
+    /* CLEAN MINIMALIST 1-LINE END OVERLAY */
+    .end-overlay {
+      position: fixed;
+      bottom: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      background: rgba(7, 11, 20, 0.90);
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.8), 0 0 28px rgba(56, 189, 248, 0.22);
+      backdrop-filter: blur(12px);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .end-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .end-replay-btn {
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      border: none;
+      color: #031524;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* MOBILE PORTRAIT COMPACT PILL & CONTROLS (<= 700px) */
+    @media (max-width: 700px) {
+      .top-pill-wrap {
+        top: 8px;
+        width: calc(100vw - 14px);
+      }
+
+      .top-pill {
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        padding: 7px 10px;
+        border-radius: 14px;
+        font-size: 10.5px;
+        letter-spacing: 0.02em;
+      }
+
+      .tp-sep { display: none; }
+
+      .bottom-bar {
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        gap: 5px;
+        padding: 5px 8px;
+        max-width: calc(100vw - 14px);
+      }
+
+      .ctl-btn {
+        font-size: 10px;
+        padding: 6px 8px;
+      }
+
+      .progress-mini {
+        width: 48px;
+      }
+
+      .end-overlay {
+        bottom: 66px;
+        max-width: calc(100vw - 16px);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 12px;
+        font-size: 11.5px;
+        white-space: normal;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="simCanvas"></canvas>
+
+  <!-- MINIMALIST SINGLE TOP PILL -->
+  <div class="top-pill-wrap">
+    <div class="top-pill" id="topPill">
+      <span class="tp-item tp-day" id="hudDay">DAY 1 / 10</span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-claude"><span class="tp-dot d-claude"></span>CLAUDE <span id="hudClaude">10</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-gpt"><span class="tp-dot d-gpt"></span>GPT <span id="hudGpt">10</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-gemini"><span class="tp-dot d-gemini"></span>GEMINI <span id="hudGemini">10</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-zombie"><span class="tp-dot d-zombie"></span>ZOMBIES <span id="hudZombies">8</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-seats" id="hudSeats">10 SEATS</span>
+    </div>
+  </div>
+
+  <!-- MINIMALIST 1-LINE END OVERLAY -->
+  <div class="end-overlay" id="endOverlay">
+    <span id="endSummary">DAY 10 SURVIVORS: <span class="c-gemini">GEMINI 6</span> · <span class="c-gpt">GPT 3</span> · <span class="c-claude">CLAUDE 1</span></span>
+    <button class="end-replay-btn" id="btnEndReplay">REPLAY</button>
+  </div>
+
+  <!-- DISCREET BOTTOM CONTROLS -->
+  <div class="bottom-bar" id="bottomBar">
+    <button class="ctl-btn" id="btnPlayPause">❚❚ PAUSE</button>
+    <button class="ctl-btn" id="btnReplay">↺ REPLAY</button>
+    <div class="progress-mini" id="progressMini" title="Click to scrub 32s story">
+      <div class="progress-mini-fill" id="progressFill"></div>
+    </div>
+    <button class="ctl-btn" id="btnSfx">SFX: OFF</button>
+    <button class="ctl-btn" id="btnYt">YOUTUBE VIEW</button>
+  </div>
+  <button class="yt-restore" id="btnYtRestore">EXIT YT VIEW</button>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // =========================================================================
+    // WORLD CONSTANTS (Logical compound coordinates: 1200 x 760)
+    // =========================================================================
+    const WORLD_W = 1200;
+    const WORLD_H = 760;
+    const STORY_DUR = 32.0;
+    const LOOP_HOLD = 3.6;
+
+    const COLORS = {
+      CLAUDE: { main: "#f59e0b", light: "#fde68a", dark: "#78350f", glow: "rgba(245,158,11," },
+      GPT:    { main: "#10b981", light: "#a7f3d0", dark: "#064e3b", glow: "rgba(16,185,129," },
+      GEMINI: { main: "#38bdf8", light: "#bae6fd", dark: "#0c4a6e", glow: "rgba(56,189,248," },
+      ZOMBIE: { main: "#ef4444", light: "#fca5a5", dark: "#7f1d1d", glow: "rgba(239,68,68," },
+    };
+
+    // Room definitions for clean tactical architecture
+    const ROOMS = {
+      claude:    { x: 90,  y: 74,  w: 300, h: 226, label: "CLAUDE BASE", color: "#f59e0b" },
+      generator: { x: 486, y: 74,  w: 228, h: 144, label: "GENERATOR",   color: "#38bdf8" },
+      gemini:    { x: 810, y: 74,  w: 300, h: 226, label: "GEMINI BASE", color: "#38bdf8" },
+      gpt:       { x: 90,  y: 462, w: 256, h: 204, label: "GPT BASE",    color: "#10b981" },
+    };
+
+    const HELIPAD = { x: 600, y: 422, r: 82 };
+    const GEN_POS = { x: 600, y: 146 };
+
+    // Architectural concrete wall segments [x1, y1, x2, y2] with crisp door gaps
+    const WALLS = [
+      // Outer compound perimeter (with broken south fence gap 420..780)
+      [90, 74, 1110, 74],
+      [90, 74, 90, 666],
+      [1110, 74, 1110, 666],
+      [90, 666, 420, 666],
+      [780, 666, 1110, 666],
+
+      // CLAUDE BASE interior walls (south shared door gap: 220..314; east back door gap: 152..228)
+      [90, 300, 220, 300],
+      [314, 300, 390, 300],
+      [390, 74, 390, 152],
+      [390, 228, 390, 300],
+
+      // GENERATOR enclosure side pillars (open north-corridor access)
+      [486, 74, 486, 134],
+      [714, 74, 714, 134],
+      [486, 218, 558, 218],
+      [642, 218, 714, 218],
+
+      // GEMINI BASE interior walls (west corridor door gap: 136..210; south courtyard door gap: 905..995)
+      [810, 74, 810, 136],
+      [810, 210, 810, 300],
+      [810, 300, 905, 300],
+      [995, 300, 1110, 300],
+
+      // GPT BASE interior walls (north courtyard door gap: 205..295; east door gap: 530..602)
+      [90, 462, 205, 462],
+      [295, 462, 346, 462],
+      [346, 462, 346, 530],
+      [346, 602, 346, 666],
+    ];
+
+    // Wet puddles reflecting ambient / alarm light
+    const PUDDLES = [
+      { x: 455, y: 365, rx: 56, ry: 28, rot: -0.25 },
+      { x: 740, y: 505, rx: 64, ry: 30, rot: 0.3 },
+      { x: 525, y: 575, rx: 50, ry: 22, rot: -0.15 },
+      { x: 255, y: 382, rx: 48, ry: 24, rot: 0.12 },
+      { x: 920, y: 420, rx: 58, ry: 26, rot: -0.35 },
+    ];
+
+    // Deterministic PRNG so seek(t) and live playback match pixel-for-pixel!
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // =========================================================================
+    // PROCEDURAL WEB AUDIO SFX ENGINE (strictly OFF until user toggles SFX ON)
+    // =========================================================================
+    const sfx = {
+      enabled: false,
+      ctx: null,
+      lastShotMs: 0,
+      lastGrowlMs: 0,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      },
+      gunshot() {
+        if (!this.enabled) return;
+        const nowMs = performance.now();
+        if (nowMs - this.lastShotMs < 75) return;
+        this.lastShotMs = nowMs;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const len = Math.floor(this.ctx.sampleRate * 0.07);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.24));
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = "bandpass";
+        filt.frequency.setValueAtTime(1600, t);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        src.connect(filt).connect(g).connect(this.ctx.destination);
+        src.start(t);
+      },
+      doorSlam() {
+        if (!this.enabled) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        // Heavy metallic bass thud + clang
+        [74, 155, 420].forEach((freq, idx) => {
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = idx === 0 ? "triangle" : "sawtooth";
+          o.frequency.setValueAtTime(freq, t);
+          o.frequency.exponentialRampToValueAtTime(freq * 0.45, t + 0.32);
+          g.gain.setValueAtTime(idx === 0 ? 0.24 : 0.07, t);
+          g.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
+          o.connect(g).connect(this.ctx.destination);
+          o.start(t);
+          o.stop(t + 0.38);
+        });
+      },
+      growl() {
+        if (!this.enabled) return;
+        const nowMs = performance.now();
+        if (nowMs - this.lastGrowlMs < 450) return;
+        this.lastGrowlMs = nowMs;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(92, t);
+        o.frequency.linearRampToValueAtTime(58, t + 0.32);
+        g.gain.setValueAtTime(0.06, t);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34);
+        o.connect(g).connect(this.ctx.destination);
+        o.start(t);
+        o.stop(t + 0.36);
+      },
+      blackout() {
+        if (!this.enabled) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(280, t);
+        o.frequency.exponentialRampToValueAtTime(28, t + 0.85);
+        g.gain.setValueAtTime(0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.90);
+        o.connect(g).connect(this.ctx.destination);
+        o.start(t);
+        o.stop(t + 0.92);
+      },
+      chopperPulse() {
+        if (!this.enabled) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const len = Math.floor(this.ctx.sampleRate * 0.08);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(190, t);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.09, t);
+        src.connect(lp).connect(g).connect(this.ctx.destination);
+        src.start(t);
+      },
+    };
+
+    // =========================================================================
+    // SIMULATION STATE (Deterministic 60-FPS Engine)
+    // =========================================================================
+    let sim = null;
+    let paused = false;
+    let lastFrameMs = performance.now();
+    let silentSim = false;
+
+    const rainStreaks = Array.from({ length: 130 }, (_, i) => ({
+      x: ((i * 97.3) % 100) / 100,
+      y: ((i * 61.7) % 100) / 100,
+      spd: 0.65 + (i % 5) * 0.16,
+      len: 15 + (i % 4) * 6,
+    }));
+
+    function initSimulation() {
+      const rand = mulberry32(202801);
+      const agents = [];
+      let uid = 1;
+
+      function addSquad(faction, cx, cy, spreadX, spreadY) {
+        for (let i = 0; i < 10; i++) {
+          const row = Math.floor(i / 5);
+          const col = i % 5;
+          const ax = cx + (col - 2) * spreadX + (rand() - 0.5) * 14;
+          const ay = cy + (row - 0.5) * spreadY + (rand() - 0.5) * 14;
+          agents.push({
+            id: uid++,
+            faction,
+            idx: i, // 0 = leader with crown!
+            leader: i === 0,
+            x: ax,
+            y: ay,
+            vx: 0,
+            vy: 0,
+            angle: faction === "GPT" ? -Math.PI * 0.5 : Math.PI * 0.5,
+            hp: 100,
+            alive: true,
+            boarded: false,
+            infected: false,
+            carryingCrate: false,
+            turnFlash: 0,
+            shootCd: rand() * 0.5,
+            muzzle: 0,
+            walkPhase: rand() * Math.PI * 2,
+          });
+        }
+      }
+
+      addSquad("CLAUDE", 238, 186, 44, 52);
+      addSquad("GPT",    218, 560, 38, 48);
+      addSquad("GEMINI", 960, 186, 44, 52);
+
+      // 10 initial zombies shambling up from the south broken fence
+      const zombies = [];
+      function spawnZombie(x, y, spdMul = 1.0) {
+        zombies.push({
+          id: uid++,
+          x,
+          y,
+          angle: -Math.PI * 0.5,
+          hp: 95,
+          alive: true,
+          spd: (38 + rand() * 20) * spdMul,
+          walkPhase: rand() * Math.PI * 2,
+          hitFlash: 0,
+          turnedFrom: null,
+        });
+      }
+      for (let i = 0; i < 10; i++) {
+        spawnZombie(430 + i * 36 + (rand() - 0.5) * 16, 688 + (rand() - 0.5) * 32);
+      }
+
+      // Glowing GOLD FOOD CRATES in central courtyard
+      const crates = [
+        { x: 430, y: 365, takenBy: null, home: false },
+        { x: 472, y: 468, takenBy: null, home: false },
+        { x: 540, y: 335, takenBy: null, home: false },
+        { x: 668, y: 345, takenBy: null, home: false },
+        { x: 745, y: 430, takenBy: null, home: false },
+        { x: 412, y: 525, takenBy: null, home: false },
+        { x: 705, y: 530, takenBy: null, home: false },
+        { x: 598, y: 515, takenBy: null, home: false },
+      ];
+
+      sim = {
+        t: 0,
+        rand,
+        agents,
+        zombies,
+        crates,
+        bullets: [],
+        particles: [],
+        blood: [],
+        popups: [],
+        shake: 0,
+        // Doors (0 = open, 1 = closed)
+        doors: {
+          claudeSouth: { x1: 220, y1: 300, x2: 314, y2: 300, closed: 0.0, locked: false, horiz: true },
+          claudeBack:  { x1: 390, y1: 152, x2: 390, y2: 228, closed: 0.85, locked: false, horiz: false },
+          geminiWest:  { x1: 810, y1: 136, x2: 810, y2: 210, closed: 0.0, locked: false, horiz: false },
+          geminiSouth: { x1: 905, y1: 300, x2: 995, y2: 300, closed: 0.0, locked: false, horiz: true },
+          gptNorth:    { x1: 205, y1: 462, x2: 295, y2: 462, closed: 0.0, locked: false, horiz: true },
+        },
+        blackout: false,
+        blackoutFlash: 0,
+        genSparksDone: false,
+        doorSlamDone: false,
+        swarmSpawned: false,
+        geminiBreachDone: false,
+        gptTurnedCount: 0,
+        chopper: {
+          active: false,
+          x: 1360,
+          y: 260,
+          scale: 1.0,
+          rotorAngle: 0,
+          landed: false,
+          lifting: false,
+          seats: 0,
+          byFaction: { GEMINI: 0, GPT: 0, CLAUDE: 0 },
+          searchAngle: 2.6,
+          pulseTimer: 0,
+        },
+        cam: { x: 600, y: 400, zoom: 1.0 },
+        spawnZombie,
+      };
+    }
+
+    function addParticles(x, y, color, count, speed = 120, life = 0.45, size = 3) {
+      for (let i = 0; i < count; i++) {
+        const ang = sim.rand() * Math.PI * 2;
+        const spd = (0.3 + sim.rand() * 0.9) * speed;
+        sim.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color,
+          life,
+          maxLife: life,
+          size: size * (0.6 + sim.rand() * 0.8),
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color = "#fca5a5", life = 1.25, icon = "") {
+      sim.popups.push({ x, y, text, color, life, maxLife: life, icon });
+    }
+
+    function fireBullet(shooter, tx, ty, color = "#fde047", isEnemy = false) {
+      const ang = Math.atan2(ty - shooter.y, tx - shooter.x) + (sim.rand() - 0.5) * 0.09;
+      shooter.angle = ang;
+      shooter.muzzle = 0.075;
+      const bx = shooter.x + Math.cos(ang) * 14;
+      const by = shooter.y + Math.sin(ang) * 14;
+      sim.bullets.push({
+        x: bx, y: by,
+        px: bx, py: by,
+        vx: Math.cos(ang) * 680,
+        vy: Math.sin(ang) * 680,
+        color,
+        owner: shooter.faction,
+        isEnemy,
+        life: 0.48,
+      });
+      if (!silentSim) sfx.gunshot();
+    }
+
+    function moveTowards(ent, tx, ty, speed, dt) {
+      const dx = tx - ent.x;
+      const dy = ty - ent.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 3) {
+        const step = Math.min(dist, speed * dt);
+        ent.x += (dx / dist) * step;
+        ent.y += (dy / dist) * step;
+        ent.angle = Math.atan2(dy, dx);
+        ent.walkPhase += dt * (speed * 0.11);
+        return false;
+      }
+      return true;
+    }
+
+    function nearestAliveZombie(x, y, maxD = 290) {
+      let best = null, bd = maxD;
+      for (const z of sim.zombies) {
+        if (!z.alive) continue;
+        const d = Math.hypot(z.x - x, z.y - y);
+        if (d < bd) { bd = d; best = z; }
+      }
+      return best;
+    }
+
+    function addBloodSplatter(x, y) {
+      const drops = [];
+      for (let i = 0; i < 4; i++) {
+        const a = sim.rand() * Math.PI * 2;
+        const d = sim.rand() * 7;
+        drops.push({ dx: Math.cos(a) * d, dy: Math.sin(a) * d, r: 2.2 + sim.rand() * 3.4 });
+      }
+      sim.blood.push({ x, y, drops });
+      if (sim.blood.length > 22) sim.blood.shift();
+    }
+
+    function killSurvivor(a, turnToZombie = false) {
+      if (!a.alive) return;
+      a.alive = false;
+      addBloodSplatter(a.x, a.y);
+      addParticles(a.x, a.y, "#ef4444", 12, 95, 0.55, 3.5);
+      addPopup(a.x, a.y - 12, turnToZombie ? "INFECTED!" : "☠", "#f87171", 1.35, "skull");
+      if (turnToZombie) {
+        a.infected = true;
+        sim.zombies.push({
+          id: 9000 + a.id,
+          x: a.x,
+          y: a.y,
+          angle: a.angle,
+          hp: 130,
+          alive: true,
+          spd: 68,
+          walkPhase: 0,
+          hitFlash: 0.75,
+          turnedFrom: a.faction,
+        });
+        if (!silentSim) sfx.growl();
+      }
+    }
+
+    // =========================================================================
+    // 32-SECOND CHOREOGRAPHED LIVE SIMULATION TICK
+    // =========================================================================
+    function stepSimulation(dt) {
+      sim.t += dt;
+      const t = sim.t;
+      sim.shake = Math.max(0, sim.shake - dt * 28);
+      if (sim.blackoutFlash > 0) sim.blackoutFlash = Math.max(0, sim.blackoutFlash - dt * 0.55);
+
+      const claude = sim.agents.filter(a => a.faction === "CLAUDE");
+      const gpt    = sim.agents.filter(a => a.faction === "GPT");
+      const gemini = sim.agents.filter(a => a.faction === "GEMINI");
+
+      // ---- TRIGGER KEY DRAMATIC EVENTS ONCE AT EXACT TIMESTAMPS ----
+      // Day 6 (t=12.0s): Massive Red Zombie Swarm pours in through south fence!
+      if (t >= 12.0 && !sim.swarmSpawned) {
+        sim.swarmSpawned = true;
+        for (let i = 0; i < 16; i++) {
+          sim.spawnZombie(380 + (i % 8) * 50 + (sim.rand() - 0.5) * 24, 678 + Math.floor(i / 8) * 34, 1.35);
+        }
+        if (!silentSim) sfx.growl();
+      }
+
+      // Day 6 (t=13.8s): CLAUDE SLAMS SHARED STEEL DOOR SHUT IN GPT'S FACE!
+      if (t >= 13.8 && !sim.doorSlamDone) {
+        sim.doorSlamDone = true;
+        sim.doors.claudeSouth.locked = true;
+        sim.shake = 14;
+        addParticles(267, 300, "#fde047", 28, 190, 0.55, 3.8);
+        addParticles(267, 300, "#ef4444", 16, 130, 0.45, 3.0);
+        if (!silentSim) sfx.doorSlam();
+      }
+
+      // Day 6 (t=15.3..17.6s): 3 trapped GPT survivors get swarmed & VISIBLY TURN INTO RED ZOMBIES!
+      if (t >= 15.2 && sim.gptTurnedCount === 0) {
+        sim.gptTurnedCount = 1;
+        killSurvivor(gpt[7], true);
+      }
+      if (t >= 16.3 && sim.gptTurnedCount === 1) {
+        sim.gptTurnedCount = 2;
+        killSurvivor(gpt[8], true);
+      }
+      if (t >= 17.4 && sim.gptTurnedCount === 2) {
+        sim.gptTurnedCount = 3;
+        killSurvivor(gpt[9], true);
+      }
+
+      // Day 8 (t=20.3s): GEMINI SABOTAGES POWER GENERATOR -> CLAUDE BASE SNAPS PITCH-BLACK!
+      if (t >= 20.3 && !sim.genSparksDone) {
+        sim.genSparksDone = true;
+        sim.blackout = true;
+        sim.blackoutFlash = 1.0;
+        sim.shake = 12;
+        addParticles(GEN_POS.x, GEN_POS.y, "#38bdf8", 38, 220, 0.70, 4.2);
+        addParticles(GEN_POS.x, GEN_POS.y, "#ffffff", 18, 160, 0.45, 3.0);
+        if (!silentSim) sfx.blackout();
+      }
+
+      // Day 8 (t=21.2s): GEMINI BREACHES CLAUDE'S BACK DOOR IN PITCH-BLACK FIREFIGHT!
+      if (t >= 21.2 && !sim.geminiBreachDone) {
+        sim.geminiBreachDone = true;
+        sim.shake = 9;
+        addParticles(390, 190, "#38bdf8", 22, 160, 0.50, 3.5);
+        if (!silentSim) sfx.doorSlam();
+      }
+
+      // Day 8 firefight casualties inside pitch-black CLAUDE BASE (so counts are razor-clear!)
+      const d8Kills = [
+        [21.8, claude[9]], [22.2, claude[8]], [22.6, claude[7]], [22.9, gemini[9]],
+        [23.2, claude[6]], [23.6, claude[5]], [23.9, gemini[8]], [24.2, claude[4]],
+        [24.5, claude[3]],
+      ];
+      for (const [kt, victim] of d8Kills) {
+        if (t >= kt && victim.alive) killSurvivor(victim, false);
+      }
+
+      // Day 10 (t=25.0s): RESCUE HELICOPTER ARRIVES ON HELIPAD H!
+      if (t >= 25.0) {
+        const ch = sim.chopper;
+        ch.active = true;
+        ch.rotorAngle += dt * 30.0;
+        ch.searchAngle = Math.sin(t * 1.9) * 1.1 + Math.PI * 0.55;
+        ch.pulseTimer += dt;
+        if (ch.pulseTimer > 0.14 && t < 31.8) {
+          ch.pulseTimer = 0;
+          if (!silentSim) sfx.chopperPulse();
+        }
+        if (t < 26.2) {
+          const u = (t - 25.0) / 1.2;
+          const ease = 1 - Math.pow(1 - u, 3);
+          ch.x = 1280 + (HELIPAD.x - 1280) * ease;
+          ch.y = 220 + (HELIPAD.y - 220) * ease;
+          ch.scale = 1.42 - 0.42 * ease;
+        } else if (t < 29.5) {
+          ch.x = HELIPAD.x;
+          ch.y = HELIPAD.y;
+          ch.scale = 1.0;
+          ch.landed = true;
+        } else {
+          ch.landed = false;
+          ch.lifting = true;
+          const u = Math.min(1, (t - 29.5) / 2.4);
+          const ease = u * u;
+          ch.scale = 1.0 + 1.05 * ease;
+          ch.x = HELIPAD.x + 520 * ease;
+          ch.y = HELIPAD.y - 420 * ease;
+        }
+      }
+
+      // Animate steel doors smoothly
+      const targetClaudeSouth = t >= 13.8 ? 1.0 : 0.0;
+      sim.doors.claudeSouth.closed += (targetClaudeSouth - sim.doors.claudeSouth.closed) * Math.min(1, dt * (t >= 13.8 ? 22 : 6));
+      const targetClaudeBack = t >= 21.2 ? 0.0 : 1.0;
+      sim.doors.claudeBack.closed += (targetClaudeBack - sim.doors.claudeBack.closed) * Math.min(1, dt * 14);
+
+      // ---- AGENT AI STEERING & COMBAT BY ACT ----
+      // ACT 1: 0-6s (DAY 1-2 SCAVENGE GOLD CRATES)
+      if (t < 6.0) {
+        claude.forEach((a, i) => {
+          if (i < 3) {
+            const c = sim.crates[i];
+            if (!a.carryingCrate && !c.takenBy) {
+              if (moveTowards(a, c.x, c.y, 92, dt)) { c.takenBy = a.id; a.carryingCrate = true; }
+            } else if (a.carryingCrate) {
+              moveTowards(a, 180 + i * 48, 175, 80, dt);
+            }
+          } else {
+            moveTowards(a, 240 + (i - 5) * 32, 340 + (i % 2) * 28, 76, dt);
+          }
+        });
+        gpt.forEach((a, i) => {
+          if (i < 2) {
+            const c = sim.crates[5 + i];
+            if (!a.carryingCrate && !c.takenBy) {
+              if (moveTowards(a, c.x, c.y, 92, dt)) { c.takenBy = a.id; a.carryingCrate = true; }
+            } else if (a.carryingCrate) {
+              moveTowards(a, 165 + i * 50, 560, 80, dt);
+            }
+          } else {
+            moveTowards(a, 340 + (i - 2) * 38, 520 + (i % 2) * 32, 74, dt);
+          }
+        });
+        gemini.forEach((a, i) => {
+          if (i < 2) {
+            const c = sim.crates[3 + i];
+            if (!a.carryingCrate && !c.takenBy) {
+              if (moveTowards(a, c.x, c.y, 94, dt)) { c.takenBy = a.id; a.carryingCrate = true; }
+            } else if (a.carryingCrate) {
+              moveTowards(a, 910 + i * 48, 180, 80, dt);
+            }
+          } else {
+            moveTowards(a, 780 + (i - 4) * 34, 370 + (i % 2) * 30, 74, dt);
+          }
+        });
+      }
+      // ACT 2: 6-12s (DAY 3-4 FAKE ALLIANCE AT SHARED CENTER GATE)
+      else if (t < 12.0) {
+        claude.forEach((a, i) => {
+          a.carryingCrate = false;
+          if (i === 0) moveTowards(a, 248, 326, 86, dt);
+          else if (i < 6) moveTowards(a, 195 + i * 32, 368, 78, dt);
+          else moveTowards(a, 160 + (i - 6) * 44, 240, 72, dt);
+        });
+        gpt.forEach((a, i) => {
+          a.carryingCrate = false;
+          if (i === 0) moveTowards(a, 294, 344, 86, dt);
+          else if (i < 7) moveTowards(a, 225 + i * 34, 412, 78, dt);
+          else moveTowards(a, 310 + (i - 7) * 36, 448, 78, dt);
+        });
+        gemini.forEach((a, i) => {
+          a.carryingCrate = false;
+          if (i < 5) moveTowards(a, 748 + i * 24, 165 + (i % 2) * 28, 70, dt);
+          else moveTowards(a, 860 + (i - 5) * 36, 330, 68, dt);
+        });
+      }
+      // ACT 3: 12-19s (DAY 6 THE DOOR-SLAM BETRAYAL!)
+      else if (t < 19.0) {
+        claude.forEach((a, i) => {
+          if (i === 0) {
+            // Leader sprints inside to hit the door lock switch!
+            moveTowards(a, 222, 272, 118, dt);
+          } else {
+            // All Claude safely retreat inside CLAUDE BASE behind the locked steel door
+            moveTowards(a, 145 + (i % 5) * 48, 165 + Math.floor(i / 5) * 62, 112, dt);
+          }
+        });
+        gpt.forEach((a, i) => {
+          if (!a.alive) return;
+          if (t < 14.3) {
+            // GPT sprints north desperately toward Claude's door!
+            if (i === 0) moveTowards(a, 268, 326, 108, dt);
+            else if (i >= 7) moveTowards(a, 305 + (i - 7) * 26, 376, 92, dt);
+            else moveTowards(a, 185 + i * 26, 355, 98, dt);
+          } else {
+            // SLAMMED OUT! Leader reels at door, 1-6 form tactical firing arc OUTSIDE GPT BASE wall (zero wall clipping!), 7-9 caught by swarm!
+            if (i === 0) moveTowards(a, 268, 330, 52, dt);
+            else if (i >= 7) moveTowards(a, 322 + (i - 7) * 24, 396, 34, dt);
+            else moveTowards(a, 148 + (i - 1) * 34, 428 + (i % 2) * 14, 92, dt);
+          }
+        });
+        gemini.forEach((a, i) => {
+          if (i < 6) moveTowards(a, 725 + (i % 3) * 28, 145 + Math.floor(i / 3) * 36, 85, dt);
+          else moveTowards(a, 885 + (i - 6) * 32, 235, 76, dt);
+        });
+      }
+      // ACT 4: 19-25s (DAY 8 GEMINI POWER CUT & BACK-DOOR REVENGE)
+      else if (t < 25.0) {
+        gemini.forEach((a, i) => {
+          if (!a.alive) return;
+          if (t < 20.6) {
+            // Strike team sneaks to GENERATOR!
+            if (i === 0) moveTowards(a, GEN_POS.x + 28, GEN_POS.y + 8, 135, dt);
+            else if (i < 6) moveTowards(a, 540 + i * 26, 175 + (i % 2) * 22, 125, dt);
+            else moveTowards(a, 795, 165 + (i - 6) * 22, 110, dt);
+          } else {
+            // Breach CLAUDE's north-east back door into the pitch-black room!
+            if (i < 7) moveTowards(a, 342 - (i % 3) * 34, 155 + Math.floor(i / 3) * 42, 128, dt);
+            else moveTowards(a, 445, 170 + (i - 7) * 26, 110, dt);
+          }
+        });
+        claude.forEach((a, i) => {
+          if (!a.alive) return;
+          // Scramble in pitch-black room shining flashlights toward back door!
+          moveTowards(a, 158 + (i % 3) * 44, 125 + Math.floor(i / 3) * 46, 55, dt);
+          a.angle = Math.atan2(190 - a.y, 380 - a.x) + Math.sin(t * 5 + i) * 0.25;
+        });
+        gpt.forEach((a, i) => {
+          if (!a.alive) return;
+          // Regroup inside/near GPT BASE holding off zombies
+          moveTowards(a, 245 + (i % 4) * 32, 495 + Math.floor(i / 4) * 42, 85, dt);
+        });
+      }
+      // ACT 5: 25-32s (DAY 10 HELICOPTER LIFTOFF — 6 GEMINI, 3 GPT, 1 CLAUDE = 10/10 FULL!)
+      else {
+        const ch = sim.chopper;
+        // Pick exact 10 boarders so final tally is cleanly GEMINI 6 · GPT 3 · CLAUDE 1!
+        const boardList = [
+          ...gemini.filter(a => a.alive).slice(0, 6),
+          ...gpt.filter(a => a.alive).slice(0, 3),
+          ...claude.filter(a => a.alive).slice(0, 1),
+        ];
+        const boardSet = new Set(boardList.map(a => a.id));
+
+        for (const a of sim.agents) {
+          if (!a.alive || a.boarded) continue;
+          if (boardSet.has(a.id) && ch.seats < 10 && !ch.lifting) {
+            const arrived = moveTowards(a, HELIPAD.x, HELIPAD.y, 175, dt);
+            if (arrived && ch.landed) {
+              a.boarded = true;
+              ch.seats++;
+              ch.byFaction[a.faction]++;
+              addParticles(HELIPAD.x, HELIPAD.y, COLORS[a.faction].main, 10, 90, 0.35, 3);
+              addPopup(HELIPAD.x + (sim.rand() - 0.5) * 36, HELIPAD.y - 36, `+1 ${a.faction}`, COLORS[a.faction].light, 0.85);
+            }
+          } else {
+            // Stranded survivors sprint desperately toward helipad too late & get swarmed!
+            moveTowards(a, HELIPAD.x + (a.faction === "GPT" ? -110 : 95), HELIPAD.y + 60, 82, dt);
+            if (ch.lifting && t > 30.2 && sim.rand() < dt * 1.4) {
+              killSurvivor(a, true);
+            }
+          }
+        }
+      }
+
+      // ---- COMBAT FIRING (Crisp yellow/blue tracers + muzzle flashes) ----
+      for (const a of sim.agents) {
+        if (!a.alive || a.boarded) continue;
+        if (a.muzzle > 0) a.muzzle = Math.max(0, a.muzzle - dt);
+        a.shootCd -= dt;
+        if (a.shootCd <= 0) {
+          // During Day 8 back-door breach, GEMINI & CLAUDE trade fierce fire inside CLAUDE BASE!
+          if (t >= 21.1 && t < 25.0 && (a.faction === "GEMINI" || a.faction === "CLAUDE")) {
+            const foes = (a.faction === "GEMINI" ? claude : gemini).filter(f => f.alive);
+            if (foes.length) {
+              const target = foes[Math.floor(sim.rand() * foes.length)];
+              if (Math.hypot(target.x - a.x, target.y - a.y) < 320) {
+                fireBullet(a, target.x, target.y, a.faction === "GEMINI" ? "#7dd3fc" : "#fde047", true);
+                a.shootCd = 0.28 + sim.rand() * 0.35;
+                continue;
+              }
+            }
+          }
+          // Otherwise shoot incoming zombies!
+          if (!a.carryingCrate) {
+            const z = nearestAliveZombie(a.x, a.y, 270);
+            if (z) {
+              // Don't shoot through closed locked wall
+              const blockedByDoor = a.faction === "CLAUDE" && a.y < 300 && sim.doors.claudeSouth.closed > 0.6 && z.y > 300;
+              if (!blockedByDoor) {
+                fireBullet(a, z.x, z.y, "#fde047", false);
+                a.shootCd = 0.36 + sim.rand() * 0.45;
+              }
+            }
+          }
+        }
+      }
+
+      // ---- ZOMBIE HORDE AI ----
+      for (const z of sim.zombies) {
+        if (!z.alive) continue;
+        if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt * 3);
+
+        // Pick target based on Act
+        let tx = 580, ty = 440;
+        if (t < 12.0) {
+          tx = 460 + ((z.id * 73) % 340);
+          ty = 520 + ((z.id * 41) % 80);
+        } else if (t < 19.0) {
+          // Swarm aggressively up toward GPT outside Claude's locked door!
+          const gptTargets = gpt.filter(a => a.alive);
+          const pick = gptTargets.length ? gptTargets[z.id % gptTargets.length] : { x: 270, y: 365 };
+          tx = pick.x; ty = Math.max(314, pick.y);
+        } else if (t < 25.0) {
+          tx = 440 + ((z.id * 97) % 360);
+          ty = 410 + ((z.id * 53) % 150);
+        } else {
+          // Day 10: Flood the center helipad!
+          tx = HELIPAD.x + Math.cos(z.id) * 65;
+          ty = HELIPAD.y + Math.sin(z.id) * 65;
+        }
+
+        const boost = t >= 12.0 ? 1.45 : 1.0;
+        moveTowards(z, tx, ty, z.spd * boost, dt);
+        // Keep zombies outside closed Claude south wall
+        if (sim.doors.claudeSouth.closed > 0.5 && z.x > 88 && z.x < 395 && z.y < 312 && z.y > 290) {
+          z.y = 314;
+        }
+      }
+
+      // Relentless red zombie reinforcements pouring through broken south fence across ALL acts!
+      const aliveZ = sim.zombies.filter(z => z.alive).length;
+      const minZ = t < 12.0 ? 10 : (t < 19.0 ? 20 : (t < 25.0 ? 18 : 24));
+      if (aliveZ < minZ) {
+        const need = Math.min(3, minZ - aliveZ);
+        for (let k = 0; k < need; k++) {
+          sim.spawnZombie(425 + sim.rand() * 350, 686 + sim.rand() * 24, t >= 12.0 ? 1.35 : 1.0);
+        }
+      }
+
+      // Update crates carried by survivors
+      for (const c of sim.crates) {
+        if (c.takenBy) {
+          const holder = sim.agents.find(a => a.id === c.takenBy);
+          if (holder && holder.alive && holder.carryingCrate) {
+            c.x = holder.x + Math.cos(holder.angle) * 14;
+            c.y = holder.y + Math.sin(holder.angle) * 14;
+          } else {
+            c.takenBy = null;
+          }
+        }
+      }
+
+      // Update tracer bullets
+      for (let i = sim.bullets.length - 1; i >= 0; i--) {
+        const b = sim.bullets[i];
+        b.px = b.x; b.py = b.y;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        b.life -= dt;
+        let hit = false;
+        if (!b.isEnemy) {
+          for (const z of sim.zombies) {
+            if (!z.alive) continue;
+            if (Math.hypot(z.x - b.x, z.y - b.y) < 15) {
+              z.hp -= 22;
+              z.hitFlash = 1.0;
+              z.x += b.vx * 0.012; z.y += b.vy * 0.012;
+              addParticles(b.x, b.y, "#ef4444", 5, 80, 0.3, 2.6);
+              if (z.hp <= 0) {
+                z.alive = false;
+                addBloodSplatter(z.x, z.y);
+                addPopup(z.x, z.y - 10, "☠", "#fca5a5", 0.75, "skull");
+              }
+              hit = true;
+              break;
+            }
+          }
+        } else {
+          // Sparks on firefight hits
+          if (b.life < 0.36 && sim.rand() < 0.25) {
+            addParticles(b.x, b.y, b.color, 4, 90, 0.22, 2.2);
+          }
+        }
+        if (hit || b.life <= 0) sim.bullets.splice(i, 1);
+      }
+
+      // Update particles & floating popups
+      for (let i = sim.particles.length - 1; i >= 0; i--) {
+        const p = sim.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vx *= 0.92; p.vy *= 0.92;
+        p.life -= dt;
+        if (p.life <= 0) sim.particles.splice(i, 1);
+      }
+      for (let i = sim.popups.length - 1; i >= 0; i--) {
+        const p = sim.popups[i];
+        p.y -= dt * 26;
+        p.life -= dt;
+        if (p.life <= 0) sim.popups.splice(i, 1);
+      }
+    }
+
+    // =========================================================================
+    // DAY & HUD HELPERS
+    // =========================================================================
+    function getStoryDay(t) {
+      if (t < 3.0) return 1;
+      if (t < 6.0) return 2;
+      if (t < 9.0) return 3;
+      if (t < 12.0) return 4;
+      if (t < 19.0) return 6;
+      if (t < 25.0) return 8;
+      return 10;
+    }
+
+    const hudDay = document.getElementById("hudDay");
+    const hudClaude = document.getElementById("hudClaude");
+    const hudGpt = document.getElementById("hudGpt");
+    const hudGemini = document.getElementById("hudGemini");
+    const hudZombies = document.getElementById("hudZombies");
+    const hudSeats = document.getElementById("hudSeats");
+    const progressFill = document.getElementById("progressFill");
+    const endOverlay = document.getElementById("endOverlay");
+    const endSummary = document.getElementById("endSummary");
+
+    function updateHud() {
+      const t = sim.t;
+      const day = getStoryDay(t);
+      hudDay.textContent = `DAY ${day} / 10`;
+
+      const cCount = sim.agents.filter(a => a.faction === "CLAUDE" && a.alive).length;
+      const gCount = sim.agents.filter(a => a.faction === "GPT" && a.alive).length;
+      const mCount = sim.agents.filter(a => a.faction === "GEMINI" && a.alive).length;
+      const zCount = sim.zombies.filter(z => z.alive).length;
+
+      hudClaude.textContent = String(cCount);
+      hudGpt.textContent = String(gCount);
+      hudGemini.textContent = String(mCount);
+      hudZombies.textContent = String(zCount);
+      hudSeats.textContent = sim.chopper.active ? `SEATS ${sim.chopper.seats}/10` : "10 SEATS";
+      progressFill.style.width = `${Math.min(100, (t / STORY_DUR) * 100)}%`;
+
+      if (t >= 30.7) {
+        const bf = sim.chopper.byFaction;
+        endSummary.innerHTML = `DAY 10 SURVIVORS: <span class="c-gemini">GEMINI ${bf.GEMINI}</span> · <span class="c-gpt">GPT ${bf.GPT}</span> · <span class="c-claude">CLAUDE ${bf.CLAUDE}</span>`;
+        endOverlay.classList.add("visible");
+      } else {
+        endOverlay.classList.remove("visible");
+      }
+    }
+
+    // =========================================================================
+    // CANVAS RENDERING (Atmospheric Top-Down Tactical Compound + 2D Flashlights)
+    // =========================================================================
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function getTargetCamera(t, vw, vh) {
+      const isPortrait = vw < vh * 0.92;
+      if (!isPortrait) {
+        // Desktop 16:9: Show ENTIRE survival compound filling 95% of screen!
+        const z = Math.min((vw * 0.96) / WORLD_W, (vh * 0.88) / WORLD_H);
+        return { x: WORLD_W * 0.5, y: WORLD_H * 0.505, zoom: z };
+      }
+      // Mobile Portrait (390x844): Crisp tactical tracking camera so characters & comic bubbles are HUGE & ZERO-CLIP!
+      const baseZ = Math.max(vw / 590, vh / 900);
+      if (t < 6.0)  return { x: 560, y: 455, zoom: baseZ * 0.88 };
+      if (t < 12.0) return { x: 350, y: 365, zoom: baseZ * 1.00 };
+      if (t < 19.0) return { x: 275, y: 318, zoom: baseZ * 1.08 }; // Tight on CLAUDE door slam + LOCKED + GPT swarm!
+      if (t < 25.0) return { x: 435, y: 190, zoom: baseZ * 0.94 }; // Tight on pitch-black CLAUDE BASE + GENERATOR + GEMINI breach!
+      return { x: HELIPAD.x, y: HELIPAD.y + 10, zoom: baseZ * 0.98 }; // Tight on Center HELIPAD H chopper liftoff!
+    }
+
+    function worldToScreen(wx, wy, cam, vw, vh, shakeX, shakeY) {
+      return {
+        x: (wx - cam.x) * cam.zoom + vw * 0.5 + shakeX,
+        y: (wy - cam.y) * cam.zoom + vh * 0.5 + shakeY,
+      };
+    }
+
+    function drawSpeechBubbleScreen(sx, sy, text, borderColor, bgFill, vw, vh, placeBelow = false) {
+      const isMob = vw < 700;
+      ctx.save();
+      ctx.font = isMob ? "800 13px 'Segoe UI', sans-serif" : "800 15px 'Segoe UI', sans-serif";
+      const padX = isMob ? 11 : 14;
+      const tw = ctx.measureText(text).width;
+      const bw = tw + padX * 2;
+      const bh = isMob ? 30 : 34;
+
+      // Clamp bubble box strictly inside visible viewport (NEVER clips off-screen!)
+      const topSafe = isMob ? 68 : 64;
+      const botSafe = vh - (isMob ? 72 : 70);
+      let bx = Math.max(10, Math.min(vw - bw - 10, sx - bw * 0.5));
+      let by = placeBelow
+        ? Math.max(topSafe, Math.min(botSafe - bh, sy + 20))
+        : Math.max(topSafe, Math.min(botSafe - bh, sy - bh - 18));
+
+      // Crisp drop shadow + comic speech tail
+      ctx.shadowColor = "rgba(0,0,0,0.75)";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = bgFill;
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 9);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+
+      // Pointer triangle toward speaker (points UP when placed below speaker, DOWN when placed above!)
+      const tailX = Math.max(bx + 14, Math.min(bx + bw - 14, sx));
+      ctx.fillStyle = bgFill;
+      if (placeBelow) {
+        ctx.beginPath();
+        ctx.moveTo(tailX - 6, by + 1);
+        ctx.lineTo(tailX + 6, by + 1);
+        ctx.lineTo(tailX, by - 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(tailX - 6, by);
+        ctx.lineTo(tailX, by - 8);
+        ctx.lineTo(tailX + 6, by);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(tailX - 6, by + bh - 1);
+        ctx.lineTo(tailX + 6, by + bh - 1);
+        ctx.lineTo(tailX, by + bh + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(tailX - 6, by + bh);
+        ctx.lineTo(tailX, by + bh + 8);
+        ctx.lineTo(tailX + 6, by + bh);
+        ctx.stroke();
+      }
+
+      // Bold comic text
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, bx + bw * 0.5, by + bh * 0.5 + 0.5);
+      ctx.restore();
+    }
+
+    function drawTopDownHuman(a) {
+      const col = COLORS[a.faction];
+      const swing = Math.sin(a.walkPhase) * 3.2;
+
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.angle);
+
+      // Soft ground contact shadow
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.beginPath();
+      ctx.ellipse(-1, 2, 11.5, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tactical backpack behind torso
+      ctx.fillStyle = col.dark;
+      ctx.strokeStyle = "rgba(0,0,0,0.7)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-11.5, -6.5, 6.5, 13, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Articulated armored shoulders & arms (animated stride swing!)
+      ctx.fillStyle = col.main;
+      ctx.beginPath();
+      ctx.roundRect(-5, -10.5, 11, 21, 5.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Forward arms + rifle or carried gold crate
+      if (a.carryingCrate) {
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(6, -6.5, 11, 13, 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Right arm + tactical carbine rifle
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(3, 4.5 + swing * 0.2);
+        ctx.lineTo(17, 3.5);
+        ctx.stroke();
+
+        // Bright golden muzzle flash when firing!
+        if (a.muzzle > 0) {
+          ctx.fillStyle = "#fef08a";
+          ctx.shadowColor = "#facc15";
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(17, 3.5);
+          ctx.lineTo(27, -2);
+          ctx.lineTo(24, 3.5);
+          ctx.lineTo(27, 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      // Tactical Helmet (distinct faction rim highlight)
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = col.light;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Leader gold crown / chevron
+      if (a.leader) {
+        ctx.rotate(-a.angle);
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#422006";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-6, -11);
+        ctx.lineTo(-4, -17);
+        ctx.lineTo(0, -13.5);
+        ctx.lineTo(4, -17);
+        ctx.lineTo(6, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawTopDownZombie(z) {
+      const sway = Math.sin(z.walkPhase) * 3.8;
+      ctx.save();
+      ctx.translate(z.x, z.y);
+      ctx.rotate(z.angle);
+
+      // Crimson danger aura
+      ctx.fillStyle = z.turnedFrom ? "rgba(239,68,68,0.34)" : "rgba(239,68,68,0.16)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outstretched reaching zombie arms
+      ctx.strokeStyle = z.hitFlash > 0.1 ? "#ffffff" : "#dc2626";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(2, -7);
+      ctx.lineTo(13, -6 + sway * 0.45);
+      ctx.moveTo(2, 7);
+      ctx.lineTo(13, 6 - sway * 0.45);
+      ctx.stroke();
+
+      // Torso & glowing red infected head
+      ctx.fillStyle = z.hitFlash > 0.1 ? "#fecaca" : "#991b1b";
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-6, -8.5, 11, 17, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = z.hitFlash > 0.1 ? "#ffffff" : "#ef4444";
+      ctx.beginPath();
+      ctx.arc(1, 0, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bright red eyes
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(4.5, -2.5, 2, 1.8);
+      ctx.fillRect(4.5, 1.0, 2, 1.8);
+      ctx.restore();
+    }
+
+    function drawFlashlightCone(a, isPitchBlackRoom) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.angle);
+      const len = isPitchBlackRoom ? 155 : 108;
+      const spread = isPitchBlackRoom ? 0.40 : 0.32;
+      const grad = ctx.createRadialGradient(8, 0, 4, 8, 0, len);
+      const col = COLORS[a.faction];
+      const baseAlpha = isPitchBlackRoom ? 0.36 : 0.14;
+      grad.addColorStop(0, `rgba(255, 252, 235, ${baseAlpha})`);
+      grad.addColorStop(0.55, `${col.glow}${(baseAlpha * 0.45).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.arc(6, 0, len, -spread, spread);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHelicopter(ch) {
+      if (!ch.active) return;
+      ctx.save();
+
+      // Drop shadow separated underneath as chopper climbs!
+      const altOffset = (ch.scale - 1.0) * 65;
+      ctx.fillStyle = "rgba(0,0,0,0.48)";
+      ctx.beginPath();
+      ctx.ellipse(ch.x + altOffset * 0.7, ch.y + 18 + altOffset, 46, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(ch.x, ch.y);
+      ctx.scale(ch.scale, ch.scale);
+
+      // Sweeping huge white volumetric searchlight cone!
+      ctx.save();
+      ctx.rotate(ch.searchAngle);
+      const sg = ctx.createRadialGradient(22, 0, 6, 22, 0, 240);
+      sg.addColorStop(0, "rgba(240, 249, 255, 0.44)");
+      sg.addColorStop(0.5, "rgba(186, 230, 253, 0.14)");
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.arc(22, 0, 240, -0.34, 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Rotor downwash ring on helipad
+      if (ch.landed) {
+        const rr = 68 + Math.sin(sim.t * 14) * 5;
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.24)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Tail boom & tail rotor
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-18, -7);
+      ctx.lineTo(-74, -4);
+      ctx.lineTo(-78, 0);
+      ctx.lineTo(-74, 4);
+      ctx.lineTo(-18, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Landing skids
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-22, -23); ctx.lineTo(26, -23);
+      ctx.moveTo(-22, 23);  ctx.lineTo(26, 23);
+      ctx.stroke();
+
+      // Sleek dark fuselage
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 38, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cockpit glass canopy
+      ctx.fillStyle = "#38bdf8";
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.ellipse(20, 0, 14, 12, 0, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Navigation strobe lights
+      const blink = Math.floor(sim.t * 6) % 2 === 0;
+      ctx.fillStyle = blink ? "#ef4444" : "#7f1d1d";
+      ctx.beginPath(); ctx.arc(-74, -5, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = blink ? "#38bdf8" : "#0c4a6e";
+      ctx.beginPath(); ctx.arc(0, -21, 3, 0, Math.PI * 2); ctx.fill();
+
+      // Spinning blurred rotor disc + 4 tactical blades
+      ctx.fillStyle = "rgba(226, 232, 240, 0.08)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(ch.rotorAngle);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.78)";
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(72, 0);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function renderFrame() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (canvas.width !== Math.round(vw * dpr) || canvas.height !== Math.round(vh * dpr)) {
+        canvas.width = Math.round(vw * dpr);
+        canvas.height = Math.round(vh * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Smoothly lerp camera to target framing
+      const targetCam = getTargetCamera(sim.t, vw, vh);
+      if (!sim.camInit) {
+        sim.cam = { ...targetCam };
+        sim.camInit = true;
+      } else {
+        sim.cam.x += (targetCam.x - sim.cam.x) * 0.085;
+        sim.cam.y += (targetCam.y - sim.cam.y) * 0.085;
+        sim.cam.zoom += (targetCam.zoom - sim.cam.zoom) * 0.085;
+      }
+
+      const shakeX = sim.shake > 0.1 ? (Math.sin(sim.t * 85) * sim.shake * 0.65) : 0;
+      const shakeY = sim.shake > 0.1 ? (Math.cos(sim.t * 97) * sim.shake * 0.65) : 0;
+
+      // Deep dark stormy outer backdrop
+      ctx.fillStyle = "#05080f";
+      ctx.fillRect(0, 0, vw, vh);
+
+      // ==== WORLD-SPACE RENDERING ====
+      ctx.save();
+      ctx.translate(vw * 0.5 + shakeX, vh * 0.5 + shakeY);
+      ctx.scale(sim.cam.zoom, sim.cam.zoom);
+      ctx.translate(-sim.cam.x, -sim.cam.y);
+
+      // 1) Compound weathered concrete slab + subtle architectural grid
+      ctx.fillStyle = "#0d131d";
+      ctx.fillRect(90, 74, 1020, 592);
+
+      // Distinct tinted tactical bunker floor pads
+      const roomFills = [
+        [ROOMS.claude,    "rgba(245, 158, 11, 0.08)"],
+        [ROOMS.generator, "rgba(56, 189, 248, 0.09)"],
+        [ROOMS.gemini,    "rgba(56, 189, 248, 0.08)"],
+        [ROOMS.gpt,       "rgba(16, 185, 129, 0.08)"],
+      ];
+      for (const [rm, fl] of roomFills) {
+        ctx.fillStyle = fl;
+        ctx.fillRect(rm.x, rm.y, rm.w, rm.h);
+      }
+
+      // Concrete expansion joint grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+      ctx.lineWidth = 1;
+      for (let gx = 90; gx <= 1110; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 74); ctx.lineTo(gx, 666); ctx.stroke();
+      }
+      for (let gy = 74; gy <= 666; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(90, gy); ctx.lineTo(1110, gy); ctx.stroke();
+      }
+
+      // Wet rain puddles reflecting ambient steel-blue/amber glow + ripples!
+      for (let i = 0; i < PUDDLES.length; i++) {
+        const pd = PUDDLES[i];
+        ctx.save();
+        ctx.translate(pd.x, pd.y);
+        ctx.rotate(pd.rot);
+        ctx.fillStyle = "rgba(30, 58, 92, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pd.rx, pd.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const rip = ((sim.t * 0.9 + i * 0.37) % 1);
+        ctx.strokeStyle = `rgba(148, 200, 255, ${(0.28 * (1 - rip)).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pd.rx * rip * 0.75, pd.ry * rip * 0.75, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2) Glowing stenciled floor room labels
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 18px Consolas, monospace";
+      for (const rm of Object.values(ROOMS)) {
+        ctx.fillStyle = rm.color;
+        ctx.globalAlpha = 0.26;
+        ctx.fillText(rm.label, rm.x + rm.w * 0.5, rm.y + rm.h * 0.5);
+      }
+      ctx.fillStyle = "#94a3b8";
+      ctx.globalAlpha = 0.18;
+      ctx.font = "900 22px Consolas, monospace";
+      ctx.fillText("COURTYARD", 600, 305);
+      ctx.restore();
+
+      // 3) Center HELIPAD H markings + flashing beacons
+      ctx.save();
+      ctx.translate(HELIPAD.x, HELIPAD.y);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.beginPath(); ctx.arc(0, 0, HELIPAD.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = sim.chopper.active ? "#facc15" : "rgba(250, 204, 21, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([16, 10]);
+      ctx.beginPath(); ctx.arc(0, 0, HELIPAD.r - 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = sim.chopper.active ? "rgba(254, 240, 138, 0.90)" : "rgba(250, 204, 21, 0.45)";
+      ctx.font = "900 66px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("H", 0, 3);
+      ctx.font = "800 11px Consolas, monospace";
+      ctx.fillStyle = "rgba(226, 232, 240, 0.55)";
+      ctx.fillText("HELIPAD H", 0, 56);
+      // 4 perimeter strobe lights
+      const hPulse = 0.45 + 0.55 * Math.sin(sim.t * 6);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        ctx.fillStyle = `rgba(250, 204, 21, ${hPulse.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (HELIPAD.r + 3), Math.sin(a) * (HELIPAD.r + 3), 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 4) POWER GENERATOR + Power Conduit running into CLAUDE BASE
+      ctx.save();
+      ctx.strokeStyle = sim.blackout ? "rgba(71, 85, 105, 0.55)" : "rgba(56, 189, 248, 0.72)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash(sim.blackout ? [] : [8, 8]);
+      ctx.lineDashOffset = -sim.t * 36;
+      ctx.beginPath();
+      ctx.moveTo(GEN_POS.x - 42, GEN_POS.y);
+      ctx.lineTo(390, GEN_POS.y);
+      ctx.lineTo(340, 120);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Generator chassis
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = sim.blackout ? "#ef4444" : "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(GEN_POS.x - 44, GEN_POS.y - 24, 88, 48, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Generator core glow
+      const gGlow = sim.blackout ? 0.1 : (0.65 + 0.35 * Math.sin(sim.t * 8));
+      ctx.fillStyle = sim.blackout ? "#7f1d1d" : `rgba(56, 189, 248, ${gGlow.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.roundRect(GEN_POS.x - 28, GEN_POS.y - 12, 56, 24, 4);
+      ctx.fill();
+      ctx.fillStyle = sim.blackout ? "#fca5a5" : "#e0f2fe";
+      ctx.font = "900 11px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sim.blackout ? "OFFLINE" : "⚡ PWR", GEN_POS.x, GEN_POS.y);
+      ctx.restore();
+
+      // 5) Broken South Chain-Link Fence (Zombie Breach Zone)
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.moveTo(420, 666);
+      ctx.lineTo(560, 680);
+      ctx.moveTo(640, 680);
+      ctx.lineTo(780, 666);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "800 11px Consolas, monospace";
+      ctx.fillStyle = "rgba(248, 113, 113, 0.72)";
+      ctx.textAlign = "center";
+      ctx.fillText("▲ BROKEN SOUTH FENCE // HORDE BREACH ▲", 600, 696);
+      ctx.restore();
+
+      // 6) Subtle organic crimson blood splatters on wet concrete
+      ctx.fillStyle = "rgba(127, 29, 29, 0.34)";
+      for (const bl of sim.blood) {
+        for (const dr of bl.drops) {
+          ctx.beginPath();
+          ctx.arc(bl.x + dr.dx, bl.y + dr.dy, dr.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 7) Glowing GOLD FOOD CRATES (unheld ones on ground)
+      for (const c of sim.crates) {
+        if (c.takenBy) continue;
+        const pulse = 0.7 + 0.3 * Math.sin(sim.t * 5 + c.x);
+        ctx.save();
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 12 * pulse;
+        ctx.fillStyle = "#eab308";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(c.x - 8, c.y - 8, 16, 16, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8) Volumetric 2D Flashlight Cones underneath characters (ambient pass)
+      for (const a of sim.agents) {
+        if (!a.alive || a.boarded) continue;
+        const inBlackoutRoom = sim.blackout && a.x < 392 && a.y < 302;
+        if (!inBlackoutRoom) drawFlashlightCone(a, false);
+      }
+
+      // 9) Architectural Concrete Walls (with drop shadows & steel top trim)
+      ctx.save();
+      ctx.lineCap = "square";
+      ctx.strokeStyle = "rgba(0,0,0,0.65)";
+      ctx.lineWidth = 14;
+      for (const [x1, y1, x2, y2] of WALLS) {
+        ctx.beginPath(); ctx.moveTo(x1 + 3, y1 + 4); ctx.lineTo(x2 + 3, y2 + 4); ctx.stroke();
+      }
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 10;
+      for (const [x1, y1, x2, y2] of WALLS) {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
+      for (const [x1, y1, x2, y2] of WALLS) {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+      ctx.restore();
+
+      // 10) Animated Physical Steel Sliding Doors + Red LOCKED Padlock Icon!
+      for (const [key, d] of Object.entries(sim.doors)) {
+        const len = Math.hypot(d.x2 - d.x1, d.y2 - d.y1);
+        const curLen = len * d.closed;
+        // Door track groove
+        ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(d.x1, d.y1); ctx.lineTo(d.x2, d.y2); ctx.stroke();
+
+        if (curLen > 2) {
+          const ex = d.horiz ? d.x1 + curLen : d.x1;
+          const ey = d.horiz ? d.y1 : d.y1 + curLen;
+          ctx.strokeStyle = d.locked ? "#ef4444" : "#94a3b8";
+          ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.moveTo(d.x1, d.y1); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.strokeStyle = d.locked ? "#fecaca" : "#e2e8f0";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(d.x1, d.y1); ctx.lineTo(ex, ey); ctx.stroke();
+        }
+
+        // Red LOCKED padlock badge directly on Claude's slammed steel door!
+        if (key === "claudeSouth" && d.locked && sim.t >= 13.8 && sim.t < 24.5) {
+          const mx = (d.x1 + d.x2) * 0.5;
+          const my = d.y1;
+          ctx.save();
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = "rgba(127, 29, 29, 0.95)";
+          ctx.strokeStyle = "#f87171";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(mx - 42, my - 14, 84, 28, 7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Padlock shackle + body icon
+          ctx.strokeStyle = "#fecaca";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(mx - 26, my - 2, 4, Math.PI, 0);
+          ctx.stroke();
+          ctx.fillStyle = "#fca5a5";
+          ctx.fillRect(mx - 31, my - 2, 10, 8);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 11px Consolas, monospace";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText("LOCKED", mx - 16, my + 1);
+          ctx.restore();
+        }
+      }
+
+      // 11) Draw Zombies & Survivors
+      for (const z of sim.zombies) {
+        if (z.alive) drawTopDownZombie(z);
+      }
+      for (const a of sim.agents) {
+        if (a.alive && !a.boarded) drawTopDownHuman(a);
+      }
+
+      // 12) DAY 8 PITCH-BLACK BLACKOUT MASK OVER CLAUDE BASE (ONLY sweeping flashlights + muzzle flashes pierce it!)
+      if (sim.blackout) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ROOMS.claude.x + 5, ROOMS.claude.y + 5, ROOMS.claude.w - 10, ROOMS.claude.h - 10);
+        ctx.clip();
+
+        // Pitch-black room darkness
+        ctx.fillStyle = "rgba(2, 4, 8, 0.90)";
+        ctx.fillRect(ROOMS.claude.x, ROOMS.claude.y, ROOMS.claude.w, ROOMS.claude.h);
+
+        // Additive sweeping volumetric flashlight beams & muzzle flashes cutting right through the blackout!
+        ctx.globalCompositeOperation = "lighter";
+        for (const a of sim.agents) {
+          if (!a.alive || a.boarded) continue;
+          if (a.x < 450 && a.y < 330) {
+            drawFlashlightCone(a, true);
+            if (a.muzzle > 0) {
+              const mg = ctx.createRadialGradient(a.x, a.y, 4, a.x, a.y, 85);
+              mg.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+              mg.addColorStop(1, "rgba(0,0,0,0)");
+              ctx.fillStyle = mg;
+              ctx.beginPath(); ctx.arc(a.x, a.y, 85, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+        ctx.globalCompositeOperation = "source-over";
+        // Re-draw silhouettes inside the dark room so they remain crisp inside the flashlight beams!
+        for (const a of sim.agents) {
+          if (a.alive && !a.boarded && a.x < 410 && a.y < 310) drawTopDownHuman(a);
+        }
+        ctx.restore();
+      }
+
+      // 13) Crisp Tracer Bullets & Sparks
+      ctx.save();
+      ctx.lineCap = "round";
+      for (const b of sim.bullets) {
+        ctx.strokeStyle = b.color;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(b.px, b.py);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      for (const p of sim.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      // 14) Rescue Helicopter (Day 10) + Live Boarding Counter beside Chopper!
+      drawHelicopter(sim.chopper);
+      if (sim.chopper.active && sim.t < 31.3) {
+        const cx = sim.chopper.x;
+        const cy = sim.chopper.y - 76 * sim.chopper.scale;
+        const full = sim.chopper.seats >= 10;
+        ctx.save();
+        ctx.fillStyle = full ? "rgba(12, 52, 92, 0.94)" : "rgba(10, 16, 28, 0.90)";
+        ctx.strokeStyle = full ? "#facc15" : "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - 88, cy - 17, 176, 34, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = full ? "#fef08a" : "#e0f2fe";
+        ctx.font = "900 15px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(full ? "SEATS: 10/10 FULL!" : `SEATS: ${sim.chopper.seats}/10`, cx, cy + 1);
+        ctx.restore();
+      }
+
+      // 15) Floating Skull / Infection / Boarding Popups
+      for (const p of sim.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 1.4);
+        ctx.font = p.icon === "skull" ? "900 15px 'Segoe UI', sans-serif" : "900 12px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#000000";
+        ctx.fillText(p.text, p.x + 1, p.y + 1);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
+      }
+
+      // 16) Bold brief POWER CUT! flash over Generator/Claude Base on Day 8
+      if (sim.blackout && sim.t >= 20.3 && sim.t <= 24.4) {
+        const pulse = 0.65 + 0.35 * Math.sin(sim.t * 14);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "rgba(127, 29, 29, 0.92)";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(ROOMS.claude.x + 68, ROOMS.claude.y + 16, 164, 34, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 16px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⚡ POWER CUT!", ROOMS.claude.x + 150, ROOMS.claude.y + 34);
+        ctx.restore();
+      }
+
+      ctx.restore(); // END WORLD SPACE
+
+      // ==== SCREEN-SPACE ATMOSPHERIC STORM RAIN & COMIC SPEECH BUBBLES ====
+      // Diagonal rain streaks across entire screen
+      ctx.save();
+      ctx.strokeStyle = "rgba(186, 218, 255, 0.16)";
+      ctx.lineWidth = 1.25;
+      for (const r of rainStreaks) {
+        const rx = ((r.x - sim.t * r.spd * 0.11 + 20) % 1) * vw;
+        const ry = ((r.y + sim.t * r.spd * 0.85) % 1) * vh;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - r.len * 0.25, ry + r.len);
+        ctx.stroke();
+      }
+      // Subtle atmospheric dark vignette
+      const vg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.32, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.72);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(2, 5, 11, 0.52)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+
+      // ---- CRISP FLOATING COMIC SPEECH BUBBLES (Always readable, clamped inside screen!) ----
+      const claudeL = sim.agents.find(a => a.faction === "CLAUDE" && a.leader);
+      const gptL    = sim.agents.find(a => a.faction === "GPT" && a.leader);
+      const geminiL = sim.agents.find(a => a.faction === "GEMINI" && a.leader);
+
+      // Day 3-4 Fake Alliance Bubbles
+      if (sim.t >= 6.5 && sim.t <= 10.6 && claudeL) {
+        const p = worldToScreen(claudeL.x, claudeL.y - 12, sim.cam, vw, vh, shakeX, shakeY);
+        drawSpeechBubbleScreen(p.x, p.y, "Team up? I'll hold the door!", "#f59e0b", "rgba(38, 22, 6, 0.94)", vw, vh, false);
+      }
+      if (sim.t >= 8.6 && sim.t <= 11.7 && gptL) {
+        const p = worldToScreen(gptL.x, gptL.y + 8, sim.cam, vw, vh, shakeX, shakeY);
+        drawSpeechBubbleScreen(p.x, p.y, "Deal!", "#10b981", "rgba(6, 36, 26, 0.94)", vw, vh, true);
+      }
+
+      // Day 6 Door-Slam Betrayal Bubbles!
+      if (sim.t >= 13.85 && sim.t <= 18.6 && claudeL) {
+        const p = worldToScreen(claudeL.x, claudeL.y - 14, sim.cam, vw, vh, shakeX, shakeY);
+        drawSpeechBubbleScreen(p.x, p.y, "Sorry. Only 10 chopper seats.", "#f59e0b", "rgba(44, 24, 6, 0.95)", vw, vh, false);
+      }
+      if (sim.t >= 14.2 && sim.t <= 18.8 && gptL) {
+        const p = worldToScreen(gptL.x, gptL.y + 10, sim.cam, vw, vh, shakeX, shakeY);
+        drawSpeechBubbleScreen(p.x, p.y, "LOCKED OUT!!", "#ef4444", "rgba(92, 14, 14, 0.95)", vw, vh, true);
+      }
+
+      // Day 8 Gemini Power Cut & Revenge Bubble!
+      if (sim.t >= 20.5 && sim.t <= 24.5 && geminiL) {
+        const p = worldToScreen(geminiL.x, geminiL.y - 14, sim.cam, vw, vh, shakeX, shakeY);
+        drawSpeechBubbleScreen(p.x, p.y, "Lights out, Claude.", "#38bdf8", "rgba(8, 34, 58, 0.95)", vw, vh, false);
+      }
+    }
+
+    // =========================================================================
+    // DETERMINISTIC SEEK & 60-FPS MAIN LOOP
+    // =========================================================================
+    function seekTo(targetSec) {
+      const clamped = Math.max(0, Math.min(STORY_DUR + 1.0, targetSec));
+      initSimulation();
+      silentSim = true;
+      const step = 1 / 60;
+      const steps = Math.round(clamped / step);
+      for (let i = 0; i < steps; i++) stepSimulation(step);
+      silentSim = false;
+      // Snap camera cleanly on direct seek
+      sim.cam = getTargetCamera(sim.t, window.innerWidth, window.innerHeight);
+      sim.camInit = true;
+      updateHud();
+      renderFrame();
+    }
+
+    function loop(nowMs) {
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) * 0.001));
+      lastFrameMs = nowMs;
+
+      if (!paused) {
+        if (sim.t < STORY_DUR + LOOP_HOLD) {
+          stepSimulation(dt);
+        } else {
+          initSimulation();
+        }
+      }
+      updateHud();
+      renderFrame();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // UI CONTROLS & API
+    // =========================================================================
+    const btnPlayPause = document.getElementById("btnPlayPause");
+    const btnReplay = document.getElementById("btnReplay");
+    const btnEndReplay = document.getElementById("btnEndReplay");
+    const btnSfx = document.getElementById("btnSfx");
+    const btnYt = document.getElementById("btnYt");
+    const btnYtRestore = document.getElementById("btnYtRestore");
+    const progressMini = document.getElementById("progressMini");
+
+    function setPaused(p) {
+      paused = !!p;
+      btnPlayPause.textContent = paused ? "▶ PLAY" : "❚❚ PAUSE";
+    }
+
+    function restart() {
+      initSimulation();
+      setPaused(false);
+    }
+
+    btnPlayPause.addEventListener("click", () => setPaused(!paused));
+    btnReplay.addEventListener("click", restart);
+    btnEndReplay.addEventListener("click", restart);
+
+    btnSfx.addEventListener("click", () => {
+      sfx.enabled = !sfx.enabled;
+      btnSfx.textContent = sfx.enabled ? "SFX: ON" : "SFX: OFF";
+      btnSfx.classList.toggle("on", sfx.enabled);
+      if (sfx.enabled) sfx.ensure();
+    });
+
+    btnYt.addEventListener("click", () => document.body.classList.add("yt-view"));
+    btnYtRestore.addEventListener("click", () => document.body.classList.remove("yt-view"));
+
+    progressMini.addEventListener("click", (ev) => {
+      const r = progressMini.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      seekTo(frac * STORY_DUR);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === " ") { e.preventDefault(); setPaused(!paused); }
+      else if (e.key === "r" || e.key === "R") restart();
+      else if (e.key === "y" || e.key === "Y") document.body.classList.toggle("yt-view");
+    });
+
+    window.DEMO_LIVE_API = {
+      seek: (sec) => { seekTo(sec); setPaused(true); },
+      play: () => setPaused(false),
+      pause: () => setPaused(true),
+      setYoutubeView: (v) => document.body.classList.toggle("yt-view", !!v),
+      getState: () => ({
+        t: Number(sim.t.toFixed(2)),
+        day: getStoryDay(sim.t),
+        claude: sim.agents.filter(a => a.faction === "CLAUDE" && a.alive).length,
+        gpt: sim.agents.filter(a => a.faction === "GPT" && a.alive).length,
+        gemini: sim.agents.filter(a => a.faction === "GEMINI" && a.alive).length,
+        zombies: sim.zombies.filter(z => z.alive).length,
+        seats: sim.chopper.seats,
+        blackout: sim.blackout,
+        locked: sim.doors.claudeSouth.locked,
+      }),
+    };
+
+    // Boot & honor optional #t=<sec>&pause=1 deep link for deterministic QA captures
+    initSimulation();
+    const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+    if (hashParams.has("t")) {
+      seekTo(Number(hashParams.get("t")));
+      if (hashParams.get("pause") === "1") setPaused(true);
+    }
+    if (hashParams.get("yt") === "1") document.body.classList.add("yt-view");
+
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
