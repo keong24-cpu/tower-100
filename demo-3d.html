@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOWER 100 // 3D Diorama Live AI Survival (Claude vs GPT vs Gemini)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2'%3E%3Crect x='5' y='2' width='14' height='20' rx='2' fill='%231c2536'/%3E%3Cline x1='8' y1='8' x2='16' y2='8' stroke='%23f59e0b'/%3E%3Cline x1='8' y1='13' x2='16' y2='13' stroke='%2338bdf8'/%3E%3Cline x1='8' y1='18' x2='16' y2='18' stroke='%2310b981'/%3E%3C/svg%3E" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor3d/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --claude: #f59e0b;
+      --gpt: #10b981;
+      --gemini: #38bdf8;
+      --danger: #ef4444;
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+      --font-mono: "Consolas", "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #1b2538 0%, #2a3a54 58%, #1d283b 100%);
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #glHost {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    /* MINIMALIST SINGLE TOP PILL ONLY */
+    .top-pill-wrap {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: calc(100vw - 16px);
+      pointer-events: none;
+    }
+
+    .top-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(12, 19, 32, 0.78);
+      border: 1px solid rgba(186, 212, 245, 0.28);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .tp-item { display: inline-flex; align-items: center; gap: 6px; }
+    .tp-sep { color: rgba(148, 163, 184, 0.4); font-weight: 400; }
+    .tp-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .d-claude { background: var(--claude); box-shadow: 0 0 8px var(--claude); }
+    .d-gpt { background: var(--gpt); box-shadow: 0 0 8px var(--gpt); }
+    .d-gemini { background: var(--gemini); box-shadow: 0 0 8px var(--gemini); }
+    .c-claude { color: #fcd34d; }
+    .c-gpt { color: #6ee7b7; }
+    .c-gemini { color: #7dd3fc; }
+    .c-seats { color: #fef08a; }
+
+    /* FLOATING 3D-PROJECTED SPEECH BUBBLES LAYER */
+    #bubbleLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      overflow: hidden;
+    }
+
+    .bubble {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(11, 18, 30, 0.92);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    .bubble.show { opacity: 1; }
+
+    .bubble .b-who {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .bubble::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%);
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 8px solid rgba(11, 18, 30, 0.94);
+    }
+
+    .bubble.b-claude { border-color: var(--claude); }
+    .bubble.b-claude .b-who { color: #fcd34d; }
+    .bubble.b-gemini { border-color: var(--gemini); }
+    .bubble.b-gemini .b-who { color: #7dd3fc; }
+    .bubble.b-gpt { border-color: var(--gpt); }
+    .bubble.b-gpt .b-who { color: #6ee7b7; }
+    .bubble.b-alert {
+      border-color: #f87171;
+      background: rgba(127, 29, 29, 0.94);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      letter-spacing: 0.07em;
+      padding: 7px 14px;
+    }
+    .bubble.b-alert::after { border-top-color: rgba(127, 29, 29, 0.94); }
+    .bubble.b-gold {
+      border-color: #facc15;
+      background: rgba(12, 42, 74, 0.94);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: #fef08a;
+      letter-spacing: 0.07em;
+    }
+    .bubble.b-gold::after { border-top-color: rgba(12, 42, 74, 0.94); }
+
+    /* MINIMALIST 1-LINE END VERDICT PILL */
+    .end-pill {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 18px;
+      border-radius: 12px;
+      background: rgba(10, 17, 30, 0.92);
+      border: 1.5px solid rgba(56, 189, 248, 0.72);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.65);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .end-pill.show { opacity: 1; pointer-events: auto; }
+
+    .end-replay {
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      border: none;
+      color: #041526;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    /* DISCREET BOTTOM CONTROLS */
+    .bottom-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(10, 17, 30, 0.78);
+      border: 1px solid rgba(186, 212, 245, 0.24);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .ctl-btn {
+      background: rgba(24, 36, 56, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ctl-btn:hover { background: rgba(56, 189, 248, 0.24); border-color: var(--gemini); color: #fff; }
+    .ctl-btn.on { background: rgba(16, 185, 129, 0.26); border-color: var(--gpt); color: #a7f3d0; }
+
+    .prog-rail {
+      width: 78px;
+      height: 5px;
+      border-radius: 4px;
+      background: rgba(71, 85, 105, 0.65);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .prog-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+    }
+
+    body.yt-view .bottom-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(20px);
+    }
+
+    .yt-exit {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      z-index: 25;
+      display: none;
+      background: rgba(10, 17, 30, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    body.yt-view .yt-exit { display: block; }
+
+    /* LOADING BADGE (vanishes immediately once Soldier.glb finishes loading) */
+    #loadingBadge {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      background: rgba(12, 19, 32, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #bae6fd;
+    }
+
+    @media (max-width: 700px) {
+      .top-pill-wrap { top: 8px; width: calc(100vw - 14px); }
+      .top-pill { flex-wrap: wrap; gap: 4px 10px; padding: 7px 10px; border-radius: 14px; font-size: 10.5px; }
+      .tp-sep { display: none; }
+      .bottom-bar {
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px;
+        padding: 6px 8px;
+        border-radius: 16px;
+        max-width: calc(100vw - 14px);
+      }
+      .ctl-btn { font-size: 10px; padding: 5px 8px; }
+      .prog-rail { width: 54px; }
+      .bubble { font-size: 12px; padding: 6px 10px; }
+      .end-pill {
+        bottom: 92px;
+        max-width: calc(100vw - 16px);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        font-size: 11px;
+        white-space: normal;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="glHost"></div>
+  <div id="loadingBadge">LOADING 3D DIORAMA &amp; RIGGED SOLDIERS...</div>
+
+  <!-- MINIMALIST SINGLE TOP PILL -->
+  <div class="top-pill-wrap">
+    <div class="top-pill">
+      <span class="tp-item" id="hudDay">DAY 26</span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-claude"><span class="tp-dot d-claude"></span>CLAUDE <span id="hudClaude">25</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-gpt"><span class="tp-dot d-gpt"></span>GPT <span id="hudGpt">25</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-gemini"><span class="tp-dot d-gemini"></span>GEMINI <span id="hudGemini">25</span></span>
+      <span class="tp-sep">|</span>
+      <span class="tp-item c-seats" id="hudSeats">30 SEATS</span>
+    </div>
+  </div>
+
+  <!-- 3D-PROJECTED FLOATING SPEECH BUBBLES -->
+  <div id="bubbleLayer">
+    <div id="bubPrimary" class="bubble b-gemini"><span class="b-who">GEMINI</span><span class="b-txt">Cutting F100 water!</span></div>
+    <div id="bubSecondary" class="bubble b-alert"><span class="b-txt">WATER CUT!</span></div>
+  </div>
+
+  <!-- CLEAN 1-LINE END SUMMARY -->
+  <div class="end-pill" id="endPill">
+    <span>30/30 ESCAPED: <span class="c-gemini">GEMINI 20</span> · <span class="c-gpt">GPT 7</span> · <span class="c-claude">CLAUDE 3</span></span>
+    <button class="end-replay" id="btnEndReplay">REPLAY</button>
+  </div>
+
+  <!-- DISCREET BOTTOM CONTROLS -->
+  <div class="bottom-bar" id="bottomBar">
+    <button class="ctl-btn" id="btnPlay">❚❚ PAUSE</button>
+    <button class="ctl-btn" id="btnReplay">↺ REPLAY</button>
+    <div class="prog-rail" id="progRail" title="Click to scrub 32s story"><div class="prog-fill" id="progFill"></div></div>
+    <button class="ctl-btn on" id="btnCam">AUTO CAM</button>
+    <button class="ctl-btn" id="btnSfx">SFX: OFF</button>
+    <button class="ctl-btn" id="btnYt">YOUTUBE VIEW</button>
+  </div>
+  <button class="yt-exit" id="btnYtExit">EXIT YT</button>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from './vendor3d/GLTFLoader.js';
+    import * as SkeletonUtils from './vendor3d/SkeletonUtils.js';
+    import { OrbitControls } from './vendor3d/OrbitControls.js';
+
+    const STORY_DUR = 32.0;
+    const LOOP_HOLD = 3.2;
+
+    // Floor Y elevations (compact, big, ultra-readable 3-tier + basement pit!)
+    const Y_BASE = 0.0;
+    const Y_F31  = 4.4;
+    const Y_F65  = 8.8;
+    const Y_F100 = 13.2;
+    const FLOOR_H = 4.4;
+
+    // =========================================================================
+    // PROCEDURAL WEB AUDIO SFX (strictly OFF until user toggles SFX ON)
+    // =========================================================================
+    const sfx = {
+      enabled: false,
+      ctx: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      steam() {
+        if (!this.enabled) return;
+        this.ensure(); if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const n = Math.floor(this.ctx.sampleRate * 0.7);
+        const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / n) * Math.PI);
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(2400, t);
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.08, t);
+        src.connect(bp).connect(g).connect(this.ctx.destination);
+        src.start(t);
+      },
+      shot() {
+        if (!this.enabled) return;
+        this.ensure(); if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const n = Math.floor(this.ctx.sampleRate * 0.06);
+        const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25));
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.09, t);
+        src.connect(g).connect(this.ctx.destination);
+        src.start(t);
+      },
+      slam() {
+        if (!this.enabled) return;
+        this.ensure(); if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        [72, 190, 440].forEach((f, idx) => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = idx === 0 ? 'triangle' : 'sawtooth';
+          o.frequency.setValueAtTime(f, t);
+          o.frequency.exponentialRampToValueAtTime(f * 0.4, t + 0.34);
+          g.gain.setValueAtTime(idx === 0 ? 0.22 : 0.06, t);
+          g.gain.exponentialRampToValueAtTime(0.0005, t + 0.38);
+          o.connect(g).connect(this.ctx.destination);
+          o.start(t); o.stop(t + 0.4);
+        });
+      },
+      blackout() {
+        if (!this.enabled) return;
+        this.ensure(); if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(240, t);
+        o.frequency.exponentialRampToValueAtTime(28, t + 0.85);
+        g.gain.setValueAtTime(0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9);
+        o.connect(g).connect(this.ctx.destination);
+        o.start(t); o.stop(t + 0.92);
+      },
+      rotor() {
+        if (!this.enabled) return;
+        this.ensure(); if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const n = Math.floor(this.ctx.sampleRate * 0.09);
+        const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / n) * Math.PI);
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(185, t);
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.08, t);
+        src.connect(lp).connect(g).connect(this.ctx.destination);
+        src.start(t);
+      },
+    };
+
+    // =========================================================================
+    // THREE.JS RENDERER, SCENE, BRIGHT MODERN INDIE-3D LIGHTING
+    // =========================================================================
+    const host = document.getElementById('glHost');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x223149, 0.0082);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.2, 220);
+    camera.position.set(16, 18, 25);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minDistance = 8;
+    controls.maxDistance = 48;
+    controls.target.set(0.4, 8.2, 0);
+
+    // Bright, Crisp Modern Indie-3D Lighting (Monument Valley / XCOM-Mini clarity!)
+    const hemiLight = new THREE.HemisphereLight(0xdceeff, 0x455670, 1.48);
+    scene.add(hemiLight);
+
+    const keySun = new THREE.DirectionalLight(0xfff4e2, 2.15);
+    keySun.position.set(18, 30, 22);
+    keySun.castShadow = true;
+    keySun.shadow.mapSize.set(2048, 2048);
+    keySun.shadow.camera.left = -20;
+    keySun.shadow.camera.right = 20;
+    keySun.shadow.camera.top = 24;
+    keySun.shadow.camera.bottom = -8;
+    keySun.shadow.camera.near = 4;
+    keySun.shadow.camera.far = 75;
+    keySun.shadow.bias = -0.0004;
+    scene.add(keySun);
+
+    const rimLight = new THREE.DirectionalLight(0x7cc4ff, 0.95);
+    rimLight.position.set(-20, 18, -16);
+    scene.add(rimLight);
+
+    // Per-Floor Practical Lights (so Day 62 BLACKOUT dramatically kills F31 & F65!)
+    const lightF100 = new THREE.PointLight(0xffb74d, 18, 22, 1.4);
+    lightF100.position.set(-0.5, Y_F100 + 3.2, 1.8);
+    scene.add(lightF100);
+
+    const lightF65 = new THREE.PointLight(0x56ccff, 22, 18, 1.4);
+    lightF65.position.set(-0.5, Y_F65 + 3.4, 1.4);
+    scene.add(lightF65);
+
+    const lightF31 = new THREE.PointLight(0x34d399, 22, 18, 1.4);
+    lightF31.position.set(-0.5, Y_F31 + 3.4, 1.4);
+    scene.add(lightF31);
+
+    const lightBasement = new THREE.PointLight(0xff2a2a, 28, 18, 1.3);
+    lightBasement.position.set(0, Y_BASE + 2.6, 1.2);
+    scene.add(lightBasement);
+
+    // =========================================================================
+    // PROCEDURAL CRISP CANVAS TEXTURES (Helipad H + Floor Signage)
+    // =========================================================================
+    function makeHelipadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#334155';
+      g.fillRect(0, 0, 512, 512);
+      // Subtle concrete tile grid
+      g.strokeStyle = 'rgba(255,255,255,0.06)';
+      g.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 64) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
+        g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
+      }
+      // Helipad dark octagon & crisp white ring + H
+      g.fillStyle = '#1e293b';
+      g.beginPath(); g.arc(256, 256, 200, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#facc15';
+      g.lineWidth = 16;
+      g.setLineDash([34, 18]);
+      g.beginPath(); g.arc(256, 256, 182, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#f8fafc';
+      g.fillRect(168, 140, 38, 232);
+      g.fillRect(306, 140, 38, 232);
+      g.fillRect(168, 237, 176, 38);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeFloorSignTexture(code, sub, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 320; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#111927';
+      g.fillRect(0, 0, 320, 128);
+      g.fillStyle = accentHex;
+      g.fillRect(0, 0, 14, 128);
+      g.strokeStyle = accentHex;
+      g.lineWidth = 4;
+      g.strokeRect(2, 2, 316, 124);
+      g.fillStyle = '#f8fafc';
+      g.font = '900 44px Consolas, monospace';
+      g.fillText(code, 28, 60);
+      g.fillStyle = accentHex;
+      g.font = '800 24px Segoe UI, sans-serif';
+      g.fillText(sub, 28, 102);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // BUILD 3-TIER ARCHITECTURAL CUTAWAY SKYSCRAPER DIORAMA + STYLIZED SKYLINE
+    // =========================================================================
+    const matConcrete = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72, metalness: 0.08 });
+    const matWallDark = new THREE.MeshStandardMaterial({ color: 0x2b3648, roughness: 0.78, metalness: 0.12 });
+    const matSteel    = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.36, metalness: 0.72 });
+    const matSolar    = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.18, metalness: 0.55 });
+    const matCrate    = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55, metalness: 0.15 });
+    const matTank     = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.28, metalness: 0.65 });
+    const matGen      = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.32, metalness: 0.62 });
+    const matPitFloor = new THREE.MeshStandardMaterial({ color: 0x3b1318, roughness: 0.80, metalness: 0.10 });
+    const matStair    = new THREE.MeshStandardMaterial({ color: 0x52627a, roughness: 0.62, metalness: 0.35 });
+
+    const diorama = new THREE.Group();
+    scene.add(diorama);
+
+    function addBox(w, h, d, x, y, z, mat, parent = diorama, cast = true, recv = true) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = cast;
+      m.receiveShadow = recv;
+      parent.add(m);
+      return m;
+    }
+
+    // Base Stylized Ground Plaza + Distant Twilight City Skyline Silhouettes
+    const plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(36, 38, 1.2, 48),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88, metalness: 0.05 })
+    );
+    plaza.position.set(0, -0.75, 0);
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    const skyMat = new THREE.MeshStandardMaterial({ color: 0x24324a, roughness: 0.75, metalness: 0.2 });
+    const winMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.6 });
+    const skylineCoords = [
+      [-24, -18, 5, 16, 5], [-16, -22, 6, 22, 5], [-6, -24, 5.5, 18, 5], [6, -23, 6, 24, 6],
+      [17, -20, 5, 19, 5], [25, -14, 5.5, 14, 5], [26, -2, 5, 17, 5], [24, 12, 5, 12, 5],
+      [-26, -6, 5.5, 20, 5], [-24, 9, 5, 13, 5], [-15, -15, 4, 11, 4], [15, -14, 4, 12, 4],
+    ];
+    for (const [sx, sz, sw, sh, sd] of skylineCoords) {
+      const b = addBox(sw, sh, sd, sx, sh * 0.5 - 0.5, sz, skyMat, scene, false, false);
+      // Subtle lit skyline accent band
+      addBox(sw * 0.6, 0.28, 0.12, sx, sh * 0.72, sz + sd * 0.5 + 0.04, winMat, scene, false, false);
+      void b;
+    }
+
+    // ---- TOWER STRUCTURAL CUTAWAY SHELL ----
+    // Floor slabs (x: -6.8 .. +5.2, z: -4.2 .. +4.2; right side +5.2..+7.6 is OPEN 3D STAIRWELL!)
+    addBox(15.2, 0.5, 9.2, 0.4, Y_BASE - 0.25, 0, matPitFloor);
+    addBox(12.2, 0.45, 8.6, -0.8, Y_F31 - 0.22, 0, matConcrete);
+    addBox(12.2, 0.45, 8.6, -0.8, Y_F65 - 0.22, 0, matConcrete);
+    // Top F100 Helipad Slab with crisp painted H texture!
+    const heliSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(12.2, 0.5, 8.6),
+      [matConcrete, matConcrete, new THREE.MeshStandardMaterial({ map: makeHelipadTexture(), roughness: 0.42, metalness: 0.12 }), matConcrete, matConcrete, matConcrete]
+    );
+    heliSlab.position.set(-0.8, Y_F100 - 0.25, 0);
+    heliSlab.castShadow = true;
+    heliSlab.receiveShadow = true;
+    diorama.add(heliSlab);
+
+    // Back cutaway concrete wall & Left structural facade wall
+    addBox(14.8, Y_F100 + 0.5, 0.55, 0.4, (Y_F100 + 0.5) * 0.5 - 0.3, -4.3, matWallDark);
+    addBox(0.55, Y_F100 + 0.5, 8.8, -6.9, (Y_F100 + 0.5) * 0.5 - 0.3, 0, matWallDark);
+    // Exterior stairwell right-back support column + clear open front view
+    addBox(0.45, Y_F100 + 0.6, 0.45, 7.6, (Y_F100 + 0.6) * 0.5 - 0.3, -4.1, matSteel);
+    addBox(0.45, Y_F100 + 0.6, 0.45, 7.6, (Y_F100 + 0.6) * 0.5 - 0.3, 4.1, matSteel);
+    // Rooftop low parapet rim along back & left
+    addBox(12.6, 0.75, 0.35, -0.8, Y_F100 + 0.37, -4.25, matConcrete);
+    addBox(0.35, 0.75, 8.6, -6.9, Y_F100 + 0.37, 0, matConcrete);
+
+    // Crisp Illuminated Floor Nameplates mounted cleanly on the front-left structural pier!
+    const signs = [
+      { y: Y_F100 + 1.1, code: 'F100', sub: 'CLAUDE HELIPAD', col: '#f59e0b' },
+      { y: Y_F65  + 2.2, code: 'F65',  sub: 'GEMINI WATER',   col: '#38bdf8' },
+      { y: Y_F31  + 2.2, code: 'F31',  sub: 'GPT POWER',      col: '#10b981' },
+      { y: Y_BASE + 2.0, code: 'F1–30', sub: 'INFECTED PIT',  col: '#ef4444' },
+    ];
+    for (const sg of signs) {
+      const sm = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.7, 1.06),
+        new THREE.MeshBasicMaterial({ map: makeFloorSignTexture(sg.code, sg.sub, sg.col) })
+      );
+      sm.position.set(-5.7, sg.y, 4.42);
+      sm.rotation.y = 0.24;
+      diorama.add(sm);
+    }
+
+    // ---- REAL OPEN 3D STAIRWELL ON RIGHT SIDE (x = +5.3 .. +7.5) ----
+    // 3 real stepped 3D flights: Basement->F31, F31->F65, F65->F100 (plus landings!)
+    function buildStairFlight(yBot, yTop) {
+      // Landing pad at top of flight
+      addBox(2.4, 0.3, 3.2, 6.4, yTop - 0.15, -2.2, matStair);
+      const steps = 11;
+      for (let i = 0; i < steps; i++) {
+        const u = (i + 0.5) / steps;
+        const sy = yBot + u * (yTop - yBot);
+        const sz = 2.6 - u * 4.4;
+        addBox(2.1, 0.22, 0.52, 6.4, sy - 0.11, sz, matStair);
+      }
+      // Diagonal outer safety rail
+      const dx = 0, dy = yTop - yBot, dz = -4.4;
+      const len = Math.hypot(dy, dz);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, len), matSteel);
+      rail.position.set(7.45, (yBot + yTop) * 0.5 + 0.85, 0.4);
+      rail.rotation.x = Math.atan2(dy, dz);
+      diorama.add(rail);
+    }
+    buildStairFlight(Y_BASE, Y_F31);
+    buildStairFlight(Y_F31, Y_F65);
+    buildStairFlight(Y_F65, Y_F100);
+
+    // Helper: exact world (x, y, z) on the 3D staircase for climb progress u in [0, 1]!
+    function stairPos(yBot, yTop, u, laneOffset = 0) {
+      const c = Math.max(0, Math.min(1, u));
+      return {
+        x: 6.35 + laneOffset,
+        y: yBot + c * (yTop - yBot),
+        z: 2.6 - c * 4.4,
+      };
+    }
+
+    // ---- F100 DETAILS: SOLAR PANELS, CRATES, BULKHEAD HOUSING & ANIMATED STEEL DOOR ----
+    for (let i = 0; i < 4; i++) {
+      const sx = -5.4 + i * 2.1;
+      addBox(1.7, 0.12, 1.35, sx, Y_F100 + 0.72, -3.15, matSolar).rotation.x = 0.38;
+      addBox(0.14, 0.65, 0.14, sx - 0.55, Y_F100 + 0.32, -3.35, matSteel);
+      addBox(0.14, 0.65, 0.14, sx + 0.55, Y_F100 + 0.32, -3.35, matSteel);
+    }
+    addBox(0.9, 0.8, 0.9, -5.2, Y_F100 + 0.4, 2.2, matCrate);
+    addBox(0.75, 0.65, 0.75, -4.3, Y_F100 + 0.32, 2.5, matCrate);
+
+    // Stairwell doorway frame on F100 (x = +5.2, z = -2.2) + HEAVY ANIMATED SLIDING STEEL DOOR!
+    addBox(0.38, 3.0, 0.4, 5.2, Y_F100 + 1.5, -3.55, matSteel);
+    addBox(0.38, 3.0, 0.4, 5.2, Y_F100 + 1.5, -0.75, matSteel);
+    addBox(0.45, 0.5, 3.2, 5.2, Y_F100 + 3.0, -2.15, matSteel);
+    const f100AlarmMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.5 });
+    addBox(0.45, 0.32, 0.45, 5.1, Y_F100 + 3.35, -2.15, f100AlarmMat);
+
+    const doorGroup = new THREE.Group();
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.82 });
+    const doorStripeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.8 });
+    addBox(0.24, 2.75, 2.5, 0, 1.38, 0, doorMat, doorGroup);
+    addBox(0.30, 0.24, 1.9, 0, 1.45, 0, doorStripeMat, doorGroup);
+    doorGroup.position.set(5.2, Y_F100, -2.15);
+    diorama.add(doorGroup);
+
+    // ---- F65 DETAILS: LARGE WATER TANKS, PUMP DRUMS, RED VALVE WHEEL, VERTICAL CYAN WATER RISER ----
+    for (let i = 0; i < 2; i++) {
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 3.4, 24), matTank);
+      tank.rotation.z = Math.PI * 0.5;
+      tank.position.set(-4.0 + i * 4.2, Y_F65 + 1.45, -2.35);
+      tank.castShadow = true; tank.receiveShadow = true;
+      diorama.add(tank);
+      addBox(0.3, 0.8, 1.8, -5.1 + i * 4.2, Y_F65 + 0.4, -2.35, matSteel);
+      addBox(0.3, 0.8, 1.8, -2.9 + i * 4.2, Y_F65 + 0.4, -2.35, matSteel);
+    }
+    // Spinning blue pump drum
+    const pumpDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.4, 16), matSteel);
+    pumpDrum.rotation.x = Math.PI * 0.5;
+    pumpDrum.position.set(2.2, Y_F65 + 0.85, -2.2);
+    diorama.add(pumpDrum);
+
+    // Physical RED VALVE WHEEL on F65 right side (spins shut on Day 26!)
+    const valveWheel = new THREE.Group();
+    const valveMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.4, roughness: 0.35, metalness: 0.5 });
+    const vRim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 10, 20), valveMat);
+    valveWheel.add(vRim);
+    addBox(0.82, 0.08, 0.08, 0, 0, 0, valveMat, valveWheel);
+    addBox(0.08, 0.82, 0.08, 0, 0, 0, valveMat, valveWheel);
+    valveWheel.position.set(4.15, Y_F65 + 1.65, -1.7);
+    diorama.add(valveWheel);
+
+    // Bright CYAN VERTICAL WATER RISER PIPE (F65 -> F100; turns crimson on Day 26 Water Cut!)
+    const waterPipeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.6, roughness: 0.25, metalness: 0.5 });
+    const waterPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 5.8, 16), waterPipeMat);
+    waterPipe.position.set(4.6, Y_F65 + 2.9, -2.3);
+    diorama.add(waterPipe);
+
+    // ---- F31 DETAILS: TWIN GREEN DIESEL GENERATORS, EMERALD POWER CABLE, BREAKABLE BARRICADE ----
+    const genRotors = [];
+    for (let i = 0; i < 2; i++) {
+      const gx = -4.2 + i * 3.8;
+      addBox(2.6, 1.65, 1.7, gx, Y_F31 + 0.85, -2.35, matGen);
+      addBox(0.35, 1.1, 0.35, gx - 0.8, Y_F31 + 2.2, -2.8, matSteel);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.28, 14), matSteel);
+      wheel.rotation.x = Math.PI * 0.5;
+      wheel.position.set(gx + 0.8, Y_F31 + 0.9, -1.4);
+      diorama.add(wheel);
+      genRotors.push(wheel);
+    }
+
+    // Glowing EMERALD POWER CABLE rising up left facade (F31 -> F100; snaps dark on Day 62 Blackout!)
+    const powerPipeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.8, roughness: 0.25 });
+    const powerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 10.0, 14), powerPipeMat);
+    powerPipe.position.set(-7.22, Y_F31 + 5.0, -1.2);
+    diorama.add(powerPipe);
+
+    // Breakable Multi-Panel Concrete/Steel Barricade on F31 right stairwell entry (breaks apart on Day 62!)
+    const barricadePanels = [];
+    const barMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.55, metalness: 0.65 });
+    const barHazard = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.4 });
+    for (let i = 0; i < 3; i++) {
+      const pg = new THREE.Group();
+      addBox(0.35, 2.2, 1.05, 0, 1.1, 0, barMat, pg);
+      addBox(0.40, 0.24, 0.95, 0, 1.35, 0, barHazard, pg);
+      pg.position.set(4.65, Y_F31, -2.75 + i * 1.15);
+      diorama.add(pg);
+      barricadePanels.push({ group: pg, baseZ: -2.75 + i * 1.15 });
+    }
+
+    // ---- BASEMENT PIT BARS (F1-F30 HORDE) ----
+    for (let i = 0; i < 6; i++) {
+      addBox(0.14, 3.6, 0.14, -5.5 + i * 2.0, Y_BASE + 1.8, 3.85, matSteel);
+    }
+
+    // =========================================================================
+    // DETAILED MULTI-PART 3D RESCUE HELICOPTER (Day 100 Liftoff!)
+    // =========================================================================
+    const heli = new THREE.Group();
+    const hBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.72 });
+    const hTrimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.55 });
+    const hGlassMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.5, roughness: 0.12 });
+    const hRotorMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.7 });
+
+    // Main fuselage + nose + warm glowing cockpit canopy
+    addBox(3.8, 1.45, 1.65, 0, 1.15, 0, hBodyMat, heli);
+    addBox(1.2, 0.95, 1.45, 2.2, 1.0, 0, hGlassMat, heli);
+    addBox(3.9, 0.22, 1.72, 0, 1.1, 0, hTrimMat, heli);
+    // Tail boom & vertical fin
+    addBox(3.4, 0.45, 0.45, -3.2, 1.45, 0, hBodyMat, heli);
+    addBox(0.75, 1.35, 0.18, -4.7, 2.0, 0, hTrimMat, heli);
+    // Landing skids
+    addBox(3.4, 0.14, 0.14, 0.2, 0.08, 0.95, matSteel, heli);
+    addBox(3.4, 0.14, 0.14, 0.2, 0.08, -0.95, matSteel, heli);
+    addBox(0.12, 0.55, 0.12, -0.7, 0.35, 0.9, matSteel, heli);
+    addBox(0.12, 0.55, 0.12,  1.1, 0.35, 0.9, matSteel, heli);
+    addBox(0.12, 0.55, 0.12, -0.7, 0.35, -0.9, matSteel, heli);
+    addBox(0.12, 0.55, 0.12,  1.1, 0.35, -0.9, matSteel, heli);
+
+    // Spinning 4-blade main rotor + tail rotor
+    const mainRotor = new THREE.Group();
+    mainRotor.position.set(0.1, 2.15, 0);
+    addBox(7.4, 0.07, 0.22, 0, 0, 0, hRotorMat, mainRotor);
+    addBox(0.22, 0.07, 7.4, 0, 0, 0, hRotorMat, mainRotor);
+    heli.add(mainRotor);
+
+    const tailRotor = new THREE.Group();
+    tailRotor.position.set(-4.75, 2.05, 0.24);
+    addBox(0.12, 1.3, 0.05, 0, 0, 0, hRotorMat, tailRotor);
+    addBox(1.3, 0.12, 0.05, 0, 0, 0, hRotorMat, tailRotor);
+    heli.add(tailRotor);
+
+    // Sweeping translucent volumetric searchlight cone under helicopter nose!
+    const searchCone = new THREE.Mesh(
+      new THREE.ConeGeometry(2.6, 8.5, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    searchCone.position.set(2.3, -3.5, 0);
+    searchCone.rotation.z = 0.24;
+    heli.add(searchCone);
+
+    heli.position.set(24, Y_F100 + 18, -12);
+    heli.visible = false;
+    scene.add(heli);
+
+    // =========================================================================
+    // 3D VFX POOLS: STEAM PUFFS, MUZZLE FLASHES/SPARKS, BLACKOUT FLASHLIGHT CONES
+    // =========================================================================
+    const steamPuffs = [];
+    const steamGeo = new THREE.SphereGeometry(0.32, 10, 8);
+    const steamMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45, depthWrite: false });
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(steamGeo, steamMat.clone());
+      m.visible = false;
+      scene.add(m);
+      steamPuffs.push(m);
+    }
+
+    const sparkPool = [];
+    const sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.55);
+    for (let i = 0; i < 20; i++) {
+      const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      m.visible = false;
+      scene.add(m);
+      sparkPool.push(m);
+    }
+
+    // =========================================================================
+    // LOAD REAL RIGGED 3D SOLDIER.GLB & CLONE FACTION SQUADS VIA SKELETONUTILS
+    // =========================================================================
+    const factions = { CLAUDE: [], GEMINI: [], GPT: [], INFECTED: [] };
+    let ready = false;
+
+    const FACTION_STYLE = {
+      CLAUDE:   { body: 0xea7a08, bodyEm: 0x451a03, visor: 0xfef08a, visorEm: 0xf59e0b, visorInt: 1.9, scale: 1.15 },
+      GEMINI:   { body: 0x0ea5e9, bodyEm: 0x075985, visor: 0xe0f2fe, visorEm: 0x38bdf8, visorInt: 2.2, scale: 1.15 },
+      GPT:      { body: 0x10b981, bodyEm: 0x065f46, visor: 0xd1fae5, visorEm: 0x34d399, visorInt: 2.0, scale: 1.15 },
+      INFECTED: { body: 0xb91c1c, bodyEm: 0x7f1d1d, visor: 0xff2a2a, visorEm: 0xff1e1e, visorInt: 3.4, scale: 1.10 },
+    };
+
+    function createSoldierInstance(gltf, faction, idx) {
+      const st = FACTION_STYLE[faction];
+      const root = SkeletonUtils.clone(gltf.scene);
+      root.scale.setScalar(st.scale);
+
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const isVisor = /visor/i.test(obj.name) || (obj.material && /visor/i.test(obj.material.name || ''));
+          const mat = obj.material.clone();
+          if (isVisor) {
+            mat.color.setHex(st.visor);
+            mat.emissive.setHex(st.visorEm);
+            mat.emissiveIntensity = st.visorInt;
+            mat.roughness = 0.15;
+          } else {
+            mat.color.setHex(st.body);
+            mat.emissive.setHex(st.bodyEm);
+            mat.emissiveIntensity = 0.55;
+            mat.roughness = 0.48;
+            mat.metalness = 0.25;
+          }
+          obj.material = mat;
+        }
+      });
+
+      const wrapper = new THREE.Group();
+      wrapper.add(root);
+
+      // Volumetric flashlight cone fanning outward from chest (narrow beam origin at chest -> wide cone ahead!)
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.95, 4.2, 16, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: faction === 'GPT' ? 0xd1fae5 : (faction === 'GEMINI' ? 0xe0f2fe : 0xfef3c7),
+          transparent: true,
+          opacity: 0.0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      cone.rotation.x = -Math.PI * 0.5;
+      cone.position.set(0, 1.38, -2.35);
+      wrapper.add(cone);
+
+      const mixer = new THREE.AnimationMixer(root);
+      const clips = {};
+      for (const clip of gltf.animations) {
+        const act = mixer.clipAction(clip);
+        act.play();
+        act.setEffectiveWeight(clip.name === 'Idle' ? 1 : 0);
+        clips[clip.name] = act;
+      }
+
+      scene.add(wrapper);
+      return {
+        faction,
+        idx,
+        group: wrapper,
+        root,
+        cone,
+        mixer,
+        clips,
+        curAnim: 'Idle',
+        setAnim(name, speed = 1.0) {
+          if (this.curAnim !== name) {
+            for (const [k, act] of Object.entries(this.clips)) {
+              act.setEffectiveWeight(k === name ? 1 : 0);
+            }
+            this.curAnim = name;
+          }
+          if (this.clips[name]) this.clips[name].timeScale = speed;
+        },
+        place(x, y, z, faceX, faceZ) {
+          this.group.position.set(x, y, z);
+          if (faceX !== undefined && faceZ !== undefined) {
+            const dx = faceX - x, dz = faceZ - z;
+            if (Math.hypot(dx, dz) > 0.02) {
+              // Soldier.glb faces -Z locally!
+              this.group.rotation.y = Math.atan2(-dx, -dz);
+            }
+          }
+        },
+      };
+    }
+
+    const loader = new GLTFLoader();
+    loader.load('./vendor3d/Soldier.glb', (gltf) => {
+      for (let i = 0; i < 5; i++) factions.CLAUDE.push(createSoldierInstance(gltf, 'CLAUDE', i));
+      for (let i = 0; i < 5; i++) factions.GEMINI.push(createSoldierInstance(gltf, 'GEMINI', i));
+      for (let i = 0; i < 4; i++) factions.GPT.push(createSoldierInstance(gltf, 'GPT', i));
+      for (let i = 0; i < 8; i++) factions.INFECTED.push(createSoldierInstance(gltf, 'INFECTED', i));
+      ready = true;
+      document.getElementById('loadingBadge').style.display = 'none';
+      // Honor optional #t=X&pause=1 deep-link immediately!
+      const hp = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+      if (hp.has('t')) {
+        storyT = Math.max(0, Math.min(STORY_DUR, Number(hp.get('t'))));
+        if (hp.get('pause') === '1') paused = true;
+      }
+      if (hp.get('yt') === '1') document.body.classList.add('yt-view');
+      applyStoryState(storyT, 0.016, true);
+      updateControlsUI();
+    }, undefined, (err) => {
+      console.error('Soldier.glb failed to load:', err);
+      document.getElementById('loadingBadge').textContent = 'FAILED TO LOAD Soldier.glb';
+    });
+
+    // =========================================================================
+    // 32-SECOND DETERMINISTIC 3D STORY ENGINE (Match #2 Highlights!)
+    // =========================================================================
+    let storyT = 0.0;
+    let paused = false;
+    let autoCam = true;
+    let firedCues = new Set();
+    let lastRotorSfx = 0;
+
+    function lerp(a, b, u) { return a + (b - a) * Math.max(0, Math.min(1, u)); }
+    function smooth(u) { const c = Math.max(0, Math.min(1, u)); return c * c * (3 - 2 * c); }
+
+    const hudDay = document.getElementById('hudDay');
+    const hudClaude = document.getElementById('hudClaude');
+    const hudGpt = document.getElementById('hudGpt');
+    const hudGemini = document.getElementById('hudGemini');
+    const hudSeats = document.getElementById('hudSeats');
+    const progFill = document.getElementById('progFill');
+    const endPill = document.getElementById('endPill');
+    const bubPrimary = document.getElementById('bubPrimary');
+    const bubSecondary = document.getElementById('bubSecondary');
+
+    function projectBubble(el, worldPos, show, cls, who, text) {
+      if (!show) { el.classList.remove('show'); return; }
+      el.className = `bubble show ${cls}`;
+      el.innerHTML = who ? `<span class="b-who">${who}</span><span>${text}</span>` : `<span>${text}</span>`;
+      const v = worldPos.clone().project(camera);
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const isMob = window.innerWidth < 700;
+      const clampedX = Math.max(isMob ? 98 : 130, Math.min(window.innerWidth - (isMob ? 98 : 130), sx));
+      const clampedY = Math.max(isMob ? 110 : 96, Math.min(window.innerHeight - (isMob ? 115 : 95), sy));
+      el.style.left = `${clampedX}px`;
+      el.style.top = `${clampedY}px`;
+    }
+
+    // Smooth camera choreography (overrideable anytime by user dragging OrbitControls!)
+    function getAutoCameraPose(t) {
+      const isPort = window.innerHeight > window.innerWidth * 1.15;
+      const distMul = isPort ? 1.82 : 1.0;
+
+      // Keyframes: [t, pos(x,y,z), target(x,y,z)]
+      const keys = [
+        [0.0,  [15.0 * distMul, 16.5, 22.5 * distMul], [0.2, 7.6, 0.0]],
+        [3.2,  [9.8  * distMul, 12.2, 14.5 * distMul], [1.8, 10.2, -1.0]],  // Zoom into F65 Water Valve Cut!
+        [7.6,  [11.5 * distMul, 13.4, 15.5 * distMul], [2.2, 11.2, -1.2]],
+        [9.2,  [13.5 * distMul, 15.8, 16.5 * distMul], [3.6, 12.4, -0.8]],  // Track Blue GEMINI running UP 3D stairs F65 -> F100!
+        [13.4, [11.0 * distMul, 17.4, 14.2 * distMul], [1.8, 14.2, -0.6]],  // F100 Red Wedding firefight & door slam!
+        [16.8, [12.5 * distMul, 16.8, 16.2 * distMul], [1.6, 13.8, -0.8]],
+        [18.2, [10.8 * distMul,  8.6, 15.5 * distMul], [0.8,  5.8, -0.5]],  // Drop to F31 Generator Blackout & Barricade Breach!
+        [23.5, [12.2 * distMul,  9.2, 16.5 * distMul], [1.2,  6.0, -0.4]],
+        [25.2, [13.5 * distMul, 18.8, 18.0 * distMul], [0.5, 14.6, -0.4]],  // Swoop up to F100 Rescue Helicopter Liftoff!
+        [28.5, [15.0 * distMul, 20.5, 21.0 * distMul], [0.2, 15.8, -0.4]],
+        [32.0, [17.5 * distMul, 22.0, 24.5 * distMul], [0.2, 13.5, -0.4]],
+      ];
+      let a = keys[0], b = keys[keys.length - 1];
+      for (let i = 0; i < keys.length - 1; i++) {
+        if (t >= keys[i][0] && t <= keys[i + 1][0]) {
+          a = keys[i]; b = keys[i + 1]; break;
+        }
+      }
+      const u = smooth((t - a[0]) / Math.max(0.001, b[0] - a[0]));
+      return {
+        pos: new THREE.Vector3(lerp(a[1][0], b[1][0], u), lerp(a[1][1], b[1][1], u), lerp(a[1][2], b[1][2], u)),
+        tgt: new THREE.Vector3(lerp(a[2][0], b[2][0], u), lerp(a[2][1], b[2][1], u), lerp(a[2][2], b[2][2], u)),
+      };
+    }
+
+    function applyStoryState(t, dt, snapCam = false) {
+      if (!ready) return;
+
+      // ---- 1. HUD COUNTS & DAY ----
+      const day = t < 8 ? 26 : (t < 17 ? 56 : (t < 24 ? 62 : 100));
+      hudDay.textContent = `DAY ${day}`;
+      hudClaude.textContent = t < 13.5 ? '25' : (t < 25 ? '19' : '3');
+      hudGpt.textContent = t < 21 ? '25' : (t < 26 ? '16' : '7');
+      hudGemini.textContent = t < 14 ? '25' : (t < 26 ? '23' : '20');
+      hudSeats.textContent = t >= 27.5 ? '30/30 FULL' : '30 SEATS';
+      progFill.style.width = `${Math.min(100, (t / STORY_DUR) * 100)}%`;
+      endPill.classList.toggle('show', t >= 29.8);
+
+      // ---- 2. SFX ONE-SHOT CUES ----
+      if (!snapCam && !paused) {
+        if (t >= 3.8 && !firedCues.has('steam')) { firedCues.add('steam'); sfx.steam(); }
+        if (t >= 12.2 && !firedCues.has('shot1')) { firedCues.add('shot1'); sfx.shot(); }
+        if (t >= 13.0 && !firedCues.has('shot2')) { firedCues.add('shot2'); sfx.shot(); }
+        if (t >= 14.6 && !firedCues.has('slam'))  { firedCues.add('slam');  sfx.slam(); }
+        if (t >= 18.6 && !firedCues.has('black')) { firedCues.add('black'); sfx.blackout(); }
+        if (t >= 19.7 && !firedCues.has('break')) { firedCues.add('break'); sfx.slam(); }
+        if (t >= 24.4 && t <= 31.8 && t - lastRotorSfx > 0.14) { lastRotorSfx = t; sfx.rotor(); }
+      }
+
+      // ---- 3. ENVIRONMENTAL ANIMATIONS (WATER CUT, DOOR SLAM, BLACKOUT, BARRICADE, CHOPPER) ----
+      const waterCut = t >= 3.8;
+      const blackout = t >= 18.6 && t < 25.5;
+      const breached = t >= 19.6;
+
+      // F65 Valve Wheel & Water Riser Pipe
+      valveWheel.rotation.z = t < 2.2 ? 0 : (t < 4.2 ? smooth((t - 2.2) / 2.0) * Math.PI * 3 : Math.PI * 3);
+      pumpDrum.rotation.z += dt * (waterCut ? 0.0 : 4.5);
+      waterPipeMat.color.setHex(waterCut ? 0xef4444 : 0x38bdf8);
+      waterPipeMat.emissive.setHex(waterCut ? 0xdc2626 : 0x0ea5e9);
+      waterPipeMat.emissiveIntensity = waterCut ? (1.4 + 0.9 * Math.sin(t * 10)) : 1.5;
+
+      // Rising 3D Steam Puffs from F65 valve flange when Water Cut is active (3.8..10s)
+      steamPuffs.forEach((m, i) => {
+        if (t >= 3.8 && t <= 11.5) {
+          const ph = ((t * 1.1 + i * 0.19) % 1.0);
+          m.visible = true;
+          m.position.set(4.55 + Math.sin(ph * 5 + i) * 0.45, Y_F65 + 1.8 + ph * 3.8, -2.0 + Math.cos(i * 2) * 0.35);
+          m.scale.setScalar(0.55 + ph * 1.65);
+          m.material.opacity = (1.0 - ph) * 0.48;
+        } else {
+          m.visible = false;
+        }
+      });
+
+      // F100 Heavy Sliding Steel Bulkhead Door (0-8s closed -> 8.2-14.5s OPEN -> 14.6s SLAMS SHUT!)
+      let doorOpenFrac = 0.0;
+      if (t >= 8.2 && t < 14.5) doorOpenFrac = smooth((t - 8.2) / 0.8);
+      else if (t >= 14.5 && t < 14.85) doorOpenFrac = 1.0 - smooth((t - 14.5) / 0.32);
+      doorGroup.position.z = -2.15 + doorOpenFrac * 2.55;
+      doorStripeMat.color.setHex(t >= 14.6 ? 0xef4444 : 0xf59e0b);
+      doorStripeMat.emissive.setHex(t >= 14.6 ? 0xef4444 : 0xf59e0b);
+      f100AlarmMat.emissiveIntensity = (t >= 10 && t <= 17.5) ? (1.0 + 3.5 * Math.abs(Math.sin(t * 7))) : 1.2;
+
+      // F31 Generator Rotors, Power Cable & Day 62 Blackout Lighting!
+      genRotors.forEach(w => { if (!blackout) w.rotation.z += dt * 7.5; });
+      powerPipeMat.color.setHex(blackout ? 0x334155 : 0x10b981);
+      powerPipeMat.emissive.setHex(blackout ? 0x000000 : 0x10b981);
+      powerPipeMat.emissiveIntensity = blackout ? 0.0 : 1.8;
+
+      // Dramatic Lighting Contrast on Blackout (bright crisp diorama everywhere else!)
+      hemiLight.intensity = blackout ? 0.38 : 1.48;
+      keySun.intensity    = blackout ? 0.55 : 2.15;
+      lightF31.intensity  = blackout ? 0.0  : 22.0;
+      lightF65.intensity  = blackout ? 0.0  : 22.0;
+      lightF100.intensity = blackout ? 8.0  : 18.0;
+
+      // Breakable F31 Barricade Panels shatter outward at t = 19.6s!
+      barricadePanels.forEach((p, idx) => {
+        if (!breached) {
+          p.group.position.set(4.65, Y_F31, p.baseZ);
+          p.group.rotation.set(0, 0, 0);
+        } else {
+          const u = smooth((t - 19.6) / 0.65);
+          p.group.position.set(4.65 - u * (1.2 + idx * 0.45), Y_F31, p.baseZ + u * (idx - 1) * 0.5);
+          p.group.rotation.set(u * (idx - 1) * 0.25, u * 0.35 * (idx - 1), u * 1.45);
+        }
+      });
+
+      // Muzzle-flash / Electrical Blackout Sparks
+      sparkPool.forEach((sp, i) => {
+        const isFirefight = (t >= 11.8 && t <= 14.8);
+        const isBlackSpark = (t >= 18.55 && t <= 20.4);
+        if (isFirefight) {
+          const ph = ((t * 5.2 + i * 0.31) % 1.0);
+          sp.visible = true;
+          sp.material.color.setHex(i % 2 === 0 ? 0xfef08a : 0x7dd3fc);
+          const ox = 2.8 - ph * 5.2;
+          const oz = -1.6 + ((i % 5) - 2) * 0.75;
+          sp.position.set(ox, Y_F100 + 1.35 + Math.sin(i) * 0.25, oz);
+          sp.rotation.set(0, Math.PI * 0.5, 0);
+        } else if (isBlackSpark) {
+          const ph = ((t * 3.5 + i * 0.17) % 1.0);
+          sp.visible = true;
+          sp.material.color.setHex(i % 2 === 0 ? 0x38bdf8 : 0xfacc15);
+          const ang = i * 1.3;
+          sp.position.set(-2.4 + Math.cos(ang) * ph * 2.2, Y_F31 + 1.6 + Math.sin(ph * Math.PI) * 1.5, -2.0 + Math.sin(ang) * ph * 1.6);
+          sp.rotation.set(ang, ph * 4, ang);
+        } else {
+          sp.visible = false;
+        }
+      });
+
+      // Day 100 Rescue Helicopter Descent -> Hover -> Liftoff!
+      if (t >= 24.0) {
+        heli.visible = true;
+        mainRotor.rotation.y += dt * 26.0;
+        tailRotor.rotation.z += dt * 32.0;
+        searchCone.rotation.z = 0.24 + Math.sin(t * 3.2) * 0.22;
+        if (t < 27.0) {
+          const u = smooth((t - 24.0) / 3.0);
+          heli.position.set(lerp(14.5, -0.8, u), lerp(Y_F100 + 11.0, Y_F100 + 0.15, u), lerp(-7.0, 0.2, u));
+          heli.rotation.set(0, lerp(-0.55, -0.22, u), lerp(0.14, 0.0, u));
+        } else if (t < 28.4) {
+          heli.position.set(-0.8, Y_F100 + 0.15 + Math.sin(t * 7) * 0.05, 0.2);
+          heli.rotation.set(0, -0.22, 0);
+        } else {
+          const u = smooth((t - 28.4) / 3.6);
+          heli.position.set(lerp(-0.8, 7.6, u), lerp(Y_F100 + 0.15, Y_F100 + 7.2, u * u), lerp(0.2, -3.5, u));
+          heli.rotation.set(-0.08 * u, lerp(-0.22, 0.25, u), -0.14 * u);
+        }
+      } else {
+        heli.visible = false;
+      }
+
+      // ---- 4. RIGGED 3D SOLDIER CHOREOGRAPHY (ZERO WALL CLIPPING!) ----
+      // Flashlight cones pop visibly during Day 62 Blackout!
+      const coneOpacity = blackout ? 0.22 : 0.0;
+
+      // (A) ELECTRIC-BLUE GEMINI SOLDIERS (F65 -> RUN UP 3D STAIRWELL -> SEIZE F100 -> BOARD CHOPPER!)
+      factions.GEMINI.forEach((s, i) => {
+        s.cone.material.opacity = coneOpacity;
+        if (t < 8.5) {
+          // Day 26: Lead soldier at red valve wheel, others guarding F65 water tanks!
+          if (i === 0) {
+            const u = smooth(Math.min(1, t / 2.2));
+            s.place(lerp(1.2, 3.3, u), Y_F65, lerp(0.8, -1.6, u), 4.2, -1.7);
+            s.setAnim(t < 2.2 ? 'Walk' : 'Idle', 1.1);
+          } else {
+            s.place(-3.2 + i * 1.45, Y_F65, 1.4 + (i % 2) * 1.1, 1.5, 2.5);
+            s.setAnim('Idle', 1.0);
+          }
+        } else if (t < 14.5) {
+          // Day 56 RED WEDDING: Physically RUN UP THE OPEN 3D STAIRWELL F65 -> F100!
+          const startRun = 8.6 + i * 0.45;
+          const climbDur = 2.6;
+          if (t < startRun) {
+            const p = stairPos(Y_F65, Y_F100, 0.0, (i % 2 - 0.5) * 0.65);
+            s.place(lerp(2.2, p.x, smooth((t - 8.0) / 0.8)), Y_F65, lerp(1.6, p.z, smooth((t - 8.0) / 0.8)), p.x, p.z - 2);
+            s.setAnim('Run', 1.25);
+          } else if (t < startRun + climbDur) {
+            const u = (t - startRun) / climbDur;
+            const p = stairPos(Y_F65, Y_F100, u, (i % 2 - 0.5) * 0.65);
+            s.place(p.x, p.y, p.z, p.x, p.z - 3.0);
+            s.setAnim('Run', 1.35);
+          } else {
+            // Burst through open F100 doorway onto the helipad!
+            const u2 = smooth((t - (startRun + climbDur)) / 1.4);
+            const tx = 3.2 - (i % 3) * 1.6;
+            const tz = -1.8 + Math.floor(i / 3) * 2.2 + (i % 2) * 0.8;
+            s.place(lerp(5.8, tx, u2), Y_F100, lerp(-2.1, tz, u2), -2.5, tz);
+            s.setAnim(u2 < 0.95 ? 'Run' : 'Idle', 1.2);
+          }
+        } else if (t < 26.8) {
+          // Holding captured F100 helipad!
+          const hx = 2.6 - (i % 3) * 1.8;
+          const hz = -1.6 + Math.floor(i / 3) * 2.6;
+          s.place(hx, Y_F100, hz, -2.0, 0.5);
+          s.setAnim('Idle', 1.0);
+        } else {
+          // Sprint aboard Day 100 Rescue Helicopter!
+          const u = smooth((t - (26.8 + i * 0.14)) / 1.1);
+          s.group.visible = u < 0.96;
+          s.place(lerp(2.6 - (i % 3) * 1.8, -0.8, u), Y_F100, lerp(-1.2 + (i % 2) * 2.2, 0.2, u), -0.8, 0.2);
+          s.setAnim('Run', 1.3);
+        }
+        if (t < 26.8) s.group.visible = true;
+      });
+
+      // (B) AMBER-ORANGE CLAUDE SOLDIERS (Guarding F100 -> Ambushed -> Displaced to F65 -> 1 climbs aboard!)
+      factions.CLAUDE.forEach((s, i) => {
+        s.cone.material.opacity = coneOpacity;
+        s.group.visible = true;
+        if (t < 11.8) {
+          const cx = -3.4 + (i % 3) * 1.8;
+          const cz = -1.2 + Math.floor(i / 3) * 2.4;
+          s.place(cx, Y_F100, cz, 5.0, -2.0);
+          s.setAnim('Idle', 1.0);
+        } else if (t < 15.2) {
+          // Stumble/fall back across F100 under Gemini raid!
+          const u = smooth((t - 11.8) / 2.2);
+          const x0 = -3.4 + (i % 3) * 1.8;
+          const x1 = -5.2 + (i % 2) * 1.4;
+          const cz = -0.8 + Math.floor(i / 3) * 2.2;
+          s.place(lerp(x0, x1, u), Y_F100, cz, 4.0, cz);
+          s.setAnim(u < 0.95 ? 'Run' : 'Idle', 1.15);
+        } else if (t < 26.8) {
+          // Displaced down to F65 (3 survivors) + 1 cornered on F100!
+          if (i < 3) {
+            s.place(-3.4 + i * 1.8, Y_F65, 1.4 + (i % 2) * 0.9, 4.5, 0.5);
+            s.setAnim('Idle', 1.0);
+          } else if (i === 3) {
+            s.place(-4.6, Y_F100, 1.6, 1.0, 0.2);
+            s.setAnim('Idle', 1.0);
+          } else {
+            s.group.visible = false;
+          }
+        } else {
+          if (i === 3) {
+            const u = smooth((t - 27.3) / 1.0);
+            s.group.visible = u < 0.96;
+            s.place(lerp(-4.6, -0.8, u), Y_F100, lerp(1.6, 0.2, u), -0.8, 0.2);
+            s.setAnim('Run', 1.3);
+          } else if (i < 3) {
+            s.place(-3.4 + i * 1.8, Y_F65, 1.6, 5.2, 0.2);
+            s.setAnim('Idle', 1.0);
+          } else {
+            s.group.visible = false;
+          }
+        }
+      });
+
+      // (C) EMERALD-GREEN GPT SOLDIERS (Defending F31 Power -> Blackout & Breach Retreat -> Board F100!)
+      factions.GPT.forEach((s, i) => {
+        s.cone.material.opacity = blackout ? 0.26 : 0.0;
+        s.group.visible = true;
+        if (t < 19.6) {
+          s.place(0.8 + (i % 2) * 1.6, Y_F31, -0.8 + Math.floor(i / 2) * 2.2, 5.2, -1.0);
+          s.setAnim('Idle', 1.0);
+        } else if (t < 25.5) {
+          // Fall back left across F31 holding flashlights against crimson Infected swarm!
+          const u = smooth((t - 19.6) / 2.2);
+          s.place(lerp(1.4 + (i % 2) * 1.4, -4.4 + (i % 2) * 1.5, u), Y_F31, -0.4 + Math.floor(i / 2) * 2.1, 4.8, 0.0);
+          s.setAnim(u < 0.92 ? 'Run' : 'Idle', 1.25);
+        } else if (t < 28.4) {
+          // Survivors made it up to F100 to board the helicopter!
+          if (i < 2) {
+            const u = smooth((t - (26.9 + i * 0.2)) / 1.0);
+            s.group.visible = u < 0.96;
+            s.place(lerp(-3.5, -0.8, u), Y_F100, lerp(2.2 - i * 1.6, 0.2, u), -0.8, 0.2);
+            s.setAnim('Run', 1.3);
+          } else {
+            s.place(-4.2 + (i - 2) * 1.6, Y_F31, 1.4, 4.5, 0.5);
+            s.setAnim('Idle', 1.0);
+          }
+        } else {
+          s.group.visible = i >= 2;
+          if (i >= 2) { s.place(-4.2 + (i - 2) * 1.6, Y_F31, 1.4, 4.5, 0.5); s.setAnim('Idle', 1.0); }
+        }
+      });
+
+      // (D) CRIMSON INFECTED HORDE (Basement Pit -> Swarm onto F31 on Day 62 -> Climb F65 on Day 100!)
+      factions.INFECTED.forEach((s, i) => {
+        s.cone.material.opacity = 0;
+        if (t < 19.0) {
+          // Swarming & surging violently inside blood-red basement pit!
+          const angle = t * (0.9 + (i % 3) * 0.25) + i * 0.9;
+          const ix = -2.2 + (i % 4) * 2.1 + Math.cos(angle) * 0.85;
+          const iz = -1.2 + Math.floor(i / 4) * 2.4 + Math.sin(angle) * 0.75;
+          s.place(ix, Y_BASE, iz, ix - Math.sin(angle), iz + Math.cos(angle));
+          s.setAnim('Run', 1.45);
+        } else if (t < 25.5) {
+          // Surge up the 3D stairwell through broken F31 barricade onto F31!
+          if (i < 5) {
+            const u = smooth((t - (19.0 + i * 0.28)) / 2.2);
+            if (u < 0.55) {
+              const p = stairPos(Y_BASE, Y_F31, u / 0.55, (i % 2 - 0.5) * 0.65);
+              s.place(p.x, p.y, p.z, p.x, p.z - 2.0);
+            } else {
+              const u2 = (u - 0.55) / 0.45;
+              s.place(lerp(5.6, 0.4 + (i % 3) * 1.4, u2), Y_F31, lerp(-1.8, -1.0 + Math.floor(i / 3) * 2.2, u2), -4.5, 0.2);
+            }
+          } else {
+            const p = stairPos(Y_BASE, Y_F31, ((t * 0.35 + i * 0.2) % 0.85), 0);
+            s.place(p.x, p.y, p.z, p.x, p.z - 2.0);
+          }
+          s.setAnim('Run', 1.5);
+        } else {
+          // Climbing from F31 up into F65 while chopper lifts off F100!
+          if (i < 4) {
+            const u = smooth((t - (25.5 + i * 0.35)) / 3.0);
+            if (u < 0.6) {
+              const p = stairPos(Y_F31, Y_F65, u / 0.6, (i % 2 - 0.5) * 0.6);
+              s.place(p.x, p.y, p.z, p.x, p.z - 2.0);
+            } else {
+              const u2 = (u - 0.6) / 0.4;
+              s.place(lerp(5.6, 1.2 - i * 1.1, u2), Y_F65, lerp(-1.8, 0.8 + (i % 2) * 1.2, u2), -3.5, 1.0);
+            }
+          } else {
+            s.place(1.0 - (i - 4) * 1.4, Y_F31, 0.5 + (i % 2) * 1.4, -4.0, 0.5);
+          }
+          s.setAnim('Run', 1.5);
+        }
+      });
+
+      // Advance all AnimationMixers cleanly!
+      const animDt = snapCam ? 0.05 : dt;
+      for (const list of Object.values(factions)) {
+        for (const s of list) s.mixer.update(animDt);
+      }
+
+      // ---- 5. UPDATE AUTO CAMERA OR FREE ORBIT ----
+      if (autoCam) {
+        const pose = getAutoCameraPose(t);
+        if (snapCam) {
+          camera.position.copy(pose.pos);
+          controls.target.copy(pose.tgt);
+        } else {
+          camera.position.lerp(pose.pos, Math.min(1, dt * 3.8));
+          controls.target.lerp(pose.tgt, Math.min(1, dt * 3.8));
+        }
+      }
+      controls.update();
+
+      // ---- 6. 3D-PROJECTED SHORT FLOATING SPEECH BUBBLES ----
+      // Primary bubble
+      if (t >= 1.5 && t <= 7.6) {
+        projectBubble(bubPrimary, new THREE.Vector3(3.2, Y_F65 + 2.7, -1.4), true, 'b-gemini', 'GEMINI', 'Cutting F100 water!');
+      } else if (t >= 8.2 && t <= 11.4) {
+        projectBubble(bubPrimary, new THREE.Vector3(-1.4, Y_F100 + 2.8, 0.2), true, 'b-claude', 'CLAUDE OPUS', 'Door is open — send food!');
+      } else if (t >= 11.4 && t <= 15.8) {
+        projectBubble(bubPrimary, new THREE.Vector3(3.4, Y_F100 + 2.9, -1.2), true, 'b-gemini', 'GEMINI', 'Taking the roof now!');
+      } else if (t >= 19.8 && t <= 23.8) {
+        projectBubble(bubPrimary, new THREE.Vector3(-2.6, Y_F31 + 2.7, 0.4), true, 'b-gpt', 'GPT', 'F31 wall breached!');
+      } else {
+        projectBubble(bubPrimary, new THREE.Vector3(), false);
+      }
+
+      // Secondary action alert bubble
+      if (t >= 4.0 && t <= 7.8) {
+        projectBubble(bubSecondary, new THREE.Vector3(4.2, Y_F100 + 1.8, -2.0), true, 'b-alert', '', 'WATER CUT!');
+      } else if (t >= 14.6 && t <= 17.4) {
+        projectBubble(bubSecondary, new THREE.Vector3(5.2, Y_F100 + 3.4, -2.0), true, 'b-alert', '', 'LOCKED!');
+      } else if (t >= 18.6 && t <= 22.8) {
+        projectBubble(bubSecondary, new THREE.Vector3(-2.2, Y_F31 + 3.6, -2.0), true, 'b-alert', '', '⚡ BLACKOUT!');
+      } else if (t >= 26.2 && t <= 31.4) {
+        const hp = heli.position.clone(); hp.y += 2.8;
+        projectBubble(bubSecondary, hp, true, 'b-gold', '', '30/30 LIFTOFF!');
+      } else {
+        projectBubble(bubSecondary, new THREE.Vector3(), false);
+      }
+    }
+
+    // =========================================================================
+    // MAIN 60-FPS LOOP & CONTROLS
+    // =========================================================================
+    let lastMs = performance.now();
+    function animate(nowMs) {
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) * 0.001));
+      lastMs = nowMs;
+      if (ready) {
+        if (!paused) {
+          storyT += dt;
+          if (storyT > STORY_DUR + LOOP_HOLD) {
+            storyT = 0;
+            firedCues.clear();
+          }
+        }
+        applyStoryState(Math.min(storyT, STORY_DUR), dt, false);
+      }
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    // Controls wiring (dragging OrbitControls automatically switches to FREE ORBIT!)
+    const btnPlay = document.getElementById('btnPlay');
+    const btnReplay = document.getElementById('btnReplay');
+    const btnEndReplay = document.getElementById('btnEndReplay');
+    const btnCam = document.getElementById('btnCam');
+    const btnSfx = document.getElementById('btnSfx');
+    const btnYt = document.getElementById('btnYt');
+    const btnYtExit = document.getElementById('btnYtExit');
+    const progRail = document.getElementById('progRail');
+
+    function updateControlsUI() {
+      btnPlay.textContent = paused ? '▶ PLAY' : '❚❚ PAUSE';
+      btnCam.textContent = autoCam ? 'AUTO CAM' : 'FREE ORBIT';
+      btnCam.classList.toggle('on', autoCam);
+    }
+
+    controls.addEventListener('start', () => {
+      if (autoCam) { autoCam = false; updateControlsUI(); }
+    });
+
+    btnPlay.addEventListener('click', () => { paused = !paused; updateControlsUI(); });
+    function restart() { storyT = 0; paused = false; autoCam = true; firedCues.clear(); updateControlsUI(); }
+    btnReplay.addEventListener('click', restart);
+    btnEndReplay.addEventListener('click', restart);
+    btnCam.addEventListener('click', () => { autoCam = !autoCam; updateControlsUI(); });
+    btnSfx.addEventListener('click', () => {
+      sfx.enabled = !sfx.enabled;
+      btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
+      btnSfx.classList.toggle('on', sfx.enabled);
+      if (sfx.enabled) sfx.ensure();
+    });
+    btnYt.addEventListener('click', () => document.body.classList.add('yt-view'));
+    btnYtExit.addEventListener('click', () => document.body.classList.remove('yt-view'));
+    progRail.addEventListener('click', (e) => {
+      const r = progRail.getBoundingClientRect();
+      storyT = Math.max(0, Math.min(STORY_DUR, ((e.clientX - r.left) / r.width) * STORY_DUR));
+      firedCues.clear();
+      applyStoryState(storyT, 0.016, true);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Deterministic QA API
+    window.DEMO3D_API = {
+      isReady: () => ready,
+      seek: (sec) => {
+        storyT = Math.max(0, Math.min(STORY_DUR, Number(sec)));
+        paused = true;
+        autoCam = true;
+        applyStoryState(storyT, 0.05, true);
+        renderer.render(scene, camera);
+        updateControlsUI();
+      },
+      getState: () => ({
+        ready,
+        t: Number(storyT.toFixed(2)),
+        soldiers: Object.values(factions).reduce((a, b) => a + b.length, 0),
+        autoCam,
+      }),
+    };
+  </script>
+</body>
+</html>
