@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TOWER EXTRACTION — Live 3-AI 3D Diorama Replay</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23131e33'/%3E%3Cpath d='M8 24V8h16v16H8zm4-4h8v-3h-8v3zm0-6h8v-3h-8v3z' fill='%23f59e0b'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg-dark: #10192b;
+    --panel: rgba(13, 21, 37, 0.84);
+    --border: rgba(148, 163, 184, 0.24);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --claude: #f59e0b;
+    --gpt: #38bdf8;
+    --gemini: #a855f7;
+    --ok: #22c55e;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: linear-gradient(180deg, #131e33 0%, #1f3354 100%);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
+  canvas { display: block; }
+
+  /* === SLIM TOP BAR === */
+  .top-bar {
+    position: fixed; top: 12px; left: 14px; right: 14px; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    pointer-events: none;
+  }
+  .top-group {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 6px 10px; pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 7px; padding-right: 8px;
+    border-right: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .brand-title { font-size: 13px; font-weight: 900; letter-spacing: 0.08em; color: #f8fafc; white-space: nowrap; }
+  .brand-seed { font-size: 10px; font-weight: 700; color: #94a3b8; background: rgba(255,255,255,0.07); padding: 2px 6px; border-radius: 5px; }
+
+  .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tab-btn {
+    appearance: none; border: 1px solid rgba(148,163,184,0.22);
+    background: rgba(255,255,255,0.04); color: #cbd5e1;
+    font-size: 12px; font-weight: 700; padding: 6px 11px; border-radius: 8px;
+    cursor: pointer; transition: all 0.16s ease; white-space: nowrap;
+  }
+  .tab-btn:hover { background: rgba(255,255,255,0.11); color: #fff; }
+  .tab-btn.active-CLAUDE { background: rgba(245, 158, 11, 0.22); border-color: var(--claude); color: #fde68a; box-shadow: 0 0 14px rgba(245,158,11,0.25); }
+  .tab-btn.active-GPT    { background: rgba(56, 189, 248, 0.22); border-color: var(--gpt);    color: #bae6fd; box-shadow: 0 0 14px rgba(56,189,248,0.25); }
+  .tab-btn.active-GEMINI { background: rgba(168, 85, 247, 0.22); border-color: var(--gemini); color: #e9d5ff; box-shadow: 0 0 14px rgba(168,85,247,0.25); }
+  .tab-btn.compare-btn { border-color: rgba(34, 197, 94, 0.45); color: #bbf7d0; background: rgba(34, 197, 94, 0.12); }
+  .tab-btn.compare-btn:hover { background: rgba(34, 197, 94, 0.24); color: #fff; }
+
+  /* 3-Step Milestone Pill */
+  .milestones { display: flex; align-items: center; gap: 6px; }
+  .ms-step {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.05em;
+    padding: 5px 9px; border-radius: 7px;
+    background: rgba(255,255,255,0.05); color: #94a3b8;
+    border: 1px solid rgba(148,163,184,0.18); transition: all 0.22s ease; white-space: nowrap;
+  }
+  .ms-step.lit {
+    background: rgba(34, 197, 94, 0.22); border-color: #22c55e; color: #86efac;
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
+  }
+  .ms-step.flare-lit {
+    background: rgba(239, 68, 68, 0.24); border-color: #ef4444; color: #fca5a5;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+  }
+
+  /* === FLOATING COMIC SPEECH BUBBLE === */
+  .comic-bubble {
+    position: fixed; z-index: 15; pointer-events: none;
+    transform: translate(-50%, -100%);
+    background: #fffbeb; color: #0f172a;
+    border: 2.5px solid #0f172a; border-radius: 14px;
+    padding: 6px 12px; max-width: 260px;
+    font-size: 13px; font-weight: 900; line-height: 1.2; text-align: center;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.2s ease;
+  }
+  .comic-bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -9px;
+    transform: translateX(-50%);
+    border-width: 9px 7px 0 7px; border-style: solid;
+    border-color: #0f172a transparent transparent transparent;
+  }
+  .comic-bubble .cb-who {
+    display: block; font-size: 9px; font-weight: 900; letter-spacing: 0.08em;
+    color: #b45309; margin-bottom: 1px; text-transform: uppercase;
+  }
+
+  /* === FLOATING ACTION POPUPS (BOOM / POWER ON / BRUTE VAPORIZED) === */
+  #fxOverlay { position: fixed; inset: 0; pointer-events: none; z-index: 16; overflow: hidden; }
+  .fx-pop {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: 14px; font-weight: 900; letter-spacing: 0.04em;
+    padding: 4px 10px; border-radius: 8px;
+    background: rgba(15, 23, 42, 0.88); border: 2px solid #facc15; color: #fef08a;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.8); white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .fx-pop.boom { border-color: #f97316; color: #fed7aa; background: rgba(124, 45, 18, 0.92); font-size: 16px; }
+  .fx-pop.win  { border-color: #22c55e; color: #bbf7d0; background: rgba(20, 83, 45, 0.94); font-size: 18px; padding: 6px 14px; }
+  .fx-pop.decoy { border-color: #06b6d4; color: #cffafe; background: rgba(8, 51, 68, 0.90); }
+
+  /* === BOTTOM-LEFT 1-LINE TACTICAL TICKER === */
+  .ticker-wrap {
+    position: fixed; bottom: 64px; left: 14px; right: 14px; z-index: 18;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    pointer-events: none;
+  }
+  .ticker-pill {
+    display: flex; align-items: center; gap: 10px; max-width: 780px;
+    background: var(--panel); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-left: 4px solid var(--claude);
+    border-radius: 10px; padding: 7px 12px; pointer-events: auto;
+    font-size: 12px; color: #e2e8f0; overflow: hidden;
+  }
+  .ticker-turn { font-weight: 900; color: #f8fafc; white-space: nowrap; }
+  .ticker-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; }
+  .stat-strip {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--panel); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px;
+    font-size: 11px; font-weight: 800; color: #cbd5e1; white-space: nowrap; pointer-events: auto;
+  }
+  .stat-strip span strong { color: #fff; }
+  .stat-strip .brute-dead { color: #4ade80; }
+  .stat-strip .brute-live { color: #f87171; }
+
+  /* === SLIM BOTTOM CONTROL BAR === */
+  .bottom-bar {
+    position: fixed; bottom: 12px; left: 14px; right: 14px; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .ctrl-group {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 11px;
+    padding: 6px 9px; pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .cbtn {
+    appearance: none; border: 1px solid rgba(148,163,184,0.22);
+    background: rgba(255,255,255,0.06); color: #e2e8f0;
+    font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 7px;
+    cursor: pointer; transition: all 0.14s ease; white-space: nowrap;
+  }
+  .cbtn:hover { background: rgba(255,255,255,0.14); color: #fff; }
+  .cbtn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+  .t-pill {
+    appearance: none; width: 30px; height: 28px; border-radius: 7px;
+    border: 1px solid rgba(148,163,184,0.22); background: rgba(255,255,255,0.05);
+    color: #94a3b8; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .t-pill:hover { color: #fff; background: rgba(255,255,255,0.12); }
+  .t-pill.current { background: #f59e0b; border-color: #fde68a; color: #0f172a; }
+  .t-pill.done { color: #e2e8f0; border-color: rgba(148,163,184,0.4); }
+
+  /* Progress micro-bar inside bottom controls */
+  .turn-prog { width: 64px; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .turn-prog-fill { width: 0%; height: 100%; background: #38bdf8; transition: width 0.05s linear; }
+
+  /* === YT CLEAN VIEW === */
+  body.yt-mode .top-bar .tabs,
+  body.yt-mode .bottom-bar,
+  body.yt-mode .ticker-wrap { opacity: 0; pointer-events: none; }
+  .yt-exit {
+    display: none; position: fixed; bottom: 14px; right: 14px; z-index: 30;
+    background: rgba(15,23,42,0.75); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3);
+    border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  body.yt-mode .yt-exit { display: block; }
+
+  /* === COMPARE ALL 3 MODAL === */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 40;
+    background: rgba(7, 11, 20, 0.78); backdrop-filter: blur(8px);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 1080px; max-height: 90vh; overflow-y: auto;
+    background: #0f172a; border: 1px solid rgba(148,163,184,0.3);
+    border-radius: 16px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding-bottom: 14px; border-bottom: 1px solid rgba(148,163,184,0.18); margin-bottom: 16px;
+  }
+  .modal-title { font-size: 18px; font-weight: 900; letter-spacing: 0.04em; }
+  .modal-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .close-btn {
+    appearance: none; background: rgba(255,255,255,0.08); border: 1px solid rgba(148,163,184,0.3);
+    color: #fff; font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .close-btn:hover { background: rgba(239,68,68,0.3); border-color: #ef4444; }
+
+  .cmp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .cmp-col {
+    background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(148,163,184,0.22);
+    border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .cmp-col.c-CLAUDE { border-top: 4px solid var(--claude); }
+  .cmp-col.c-GPT    { border-top: 4px solid var(--gpt); }
+  .cmp-col.c-GEMINI { border-top: 4px solid var(--gemini); }
+  .cmp-name { display: flex; align-items: center; justify-content: space-between; }
+  .cmp-name h3 { font-size: 16px; font-weight: 900; letter-spacing: 0.06em; }
+  .cmp-win { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: rgba(34,197,94,0.2); color: #86efac; }
+  .cmp-arch { font-size: 12px; font-weight: 700; color: #cbd5e1; }
+  .cmp-metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .m-box {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148,163,184,0.14);
+    border-radius: 8px; padding: 7px 9px;
+  }
+  .m-lbl { font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+  .m-val { font-size: 15px; font-weight: 900; color: #fff; margin-top: 2px; }
+  .m-val.slain { color: #38bdf8; }
+  .cmp-turns { display: flex; flex-direction: column; gap: 5px; }
+  .cmp-trow {
+    font-size: 11px; line-height: 1.3; padding: 5px 8px; border-radius: 7px;
+    background: rgba(15,23,42,0.52); color: #cbd5e1;
+  }
+  .cmp-trow strong { color: #f8fafc; }
+  .watch-btn {
+    margin-top: auto; appearance: none; border: none; border-radius: 8px;
+    padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+    background: rgba(255,255,255,0.1); color: #fff; transition: background 0.15s;
+  }
+  .watch-btn:hover { background: rgba(255,255,255,0.2); }
+
+  /* Loading overlay */
+  #loaderOverlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    background: #10192b; color: #e2e8f0; font-size: 14px; font-weight: 700;
+  }
+  .spinner {
+    width: 34px; height: 34px; border: 3px solid rgba(255,255,255,0.15);
+    border-top-color: #f59e0b; border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* === MOBILE-FIRST RESPONSIVE (<= 900px, verified at 390x844) === */
+  @media (max-width: 900px) {
+    .top-bar { top: 8px; left: 8px; right: 8px; flex-direction: column; align-items: stretch; gap: 6px; }
+    .top-group { padding: 5px 7px; gap: 5px; justify-content: space-between; }
+    .brand { border-right: none; padding-right: 0; }
+    .brand-title { font-size: 11px; }
+    .brand-seed { display: none; }
+    .tabs { gap: 4px; width: 100%; justify-content: space-between; }
+    .tab-btn { font-size: 10.5px; padding: 5px 6px; flex: 1; text-align: center; }
+    .milestones { width: 100%; justify-content: space-between; gap: 4px; }
+    .ms-step { font-size: 10px; padding: 4px 6px; flex: 1; text-align: center; }
+
+    .ticker-wrap { bottom: 58px; left: 8px; right: 8px; flex-direction: column; align-items: stretch; gap: 5px; }
+    .ticker-pill { padding: 5px 9px; font-size: 11px; max-width: none; }
+    .stat-strip { padding: 5px 9px; font-size: 10.5px; justify-content: space-between; }
+
+    .bottom-bar { bottom: 8px; left: 8px; right: 8px; gap: 5px; }
+    .ctrl-group { padding: 5px 6px; gap: 4px; }
+    .cbtn { font-size: 10.5px; padding: 5px 7px; }
+    .t-pill { width: 24px; height: 24px; font-size: 11px; }
+    .turn-prog { display: none; }
+    .hide-sm { display: none; }
+
+    .comic-bubble { font-size: 11px; padding: 5px 9px; max-width: 210px; }
+
+    .modal-card { padding: 14px; max-height: 92vh; }
+    .modal-title { font-size: 15px; }
+    .cmp-grid { grid-template-columns: 1fr; gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="loaderOverlay">
+  <div class="spinner"></div>
+  <div id="loaderText">Loading 3D Tower, Squad &amp; Rigged Zombies...</div>
+</div>
+
+<div id="viewport"></div>
+<div id="fxOverlay"></div>
+
+<div class="comic-bubble" id="comicBubble" style="opacity:0">
+  <span class="cb-who" id="cbWho">CLAUDE SQUAD</span>
+  <span id="cbText">Loading...</span>
+</div>
+
+<!-- SLIM TOP BAR -->
+<div class="top-bar">
+  <div class="top-group">
+    <div class="brand">
+      <span class="brand-title">TOWER EXTRACTION</span>
+      <span class="brand-seed">SEED 3001</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active-CLAUDE" data-faction="CLAUDE">CLAUDE · 21 Kills</button>
+      <button class="tab-btn" data-faction="GPT">GPT · Brute Slain!</button>
+      <button class="tab-btn" data-faction="GEMINI">GEMINI · Fortress</button>
+      <button class="tab-btn compare-btn" id="btnCompare">COMPARE ALL 3</button>
+    </div>
+  </div>
+  <div class="top-group milestones">
+    <span class="ms-step" id="msPower">1 POWER</span>
+    <span class="ms-step" id="msFlare">2 FLARE</span>
+    <span class="ms-step" id="msChopper">3 CHOPPER</span>
+  </div>
+</div>
+
+<!-- 1-LINE COMPACT TACTICAL TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-pill" id="tickerPill">
+    <span class="ticker-turn" id="tickerTurn">T1/6</span>
+    <span class="ticker-text" id="tickerText">Initializing...</span>
+  </div>
+  <div class="stat-strip" id="statStrip">
+    <span>KILLS <strong id="stKills">0</strong></span>
+    <span>HP <strong id="stHp">48/48</strong></span>
+    <span>AMMO <strong id="stAmmo">14</strong></span>
+    <span id="stBrute" class="brute-live">BRUTE: DORMANT</span>
+  </div>
+</div>
+
+<!-- SLIM BOTTOM BAR -->
+<div class="bottom-bar">
+  <div class="ctrl-group">
+    <button class="cbtn active" id="btnPlay">Pause</button>
+    <div id="turnPills" style="display:flex;gap:4px;"></div>
+    <div class="turn-prog"><div class="turn-prog-fill" id="turnProgFill"></div></div>
+  </div>
+  <div class="ctrl-group">
+    <button class="cbtn" id="btnSpeed">1x</button>
+    <button class="cbtn" id="btnSfx">SFX Off</button>
+    <button class="cbtn hide-sm" id="btnYt">YT View</button>
+    <button class="cbtn" id="btnResetCam">Reset Cam</button>
+  </div>
+</div>
+<button class="yt-exit" id="btnExitYt">Exit YT View</button>
+
+<!-- COMPARE ALL 3 MODAL -->
+<div class="modal-backdrop" id="compareModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">MATCH 1 COMPARISON — CLAUDE vs GPT vs GEMINI (SEED 3001)</div>
+        <div class="modal-sub">All 3 AIs solved the exact same 3-floor zombie crisis with 4/4 Turn-6 extractions — using 3 wildly different strategies.</div>
+      </div>
+      <button class="close-btn" id="btnCloseCompare">Close</button>
+    </div>
+    <div class="cmp-grid" id="compareGrid"></div>
+  </div>
+</div>
+
+<script src="./extraction_data.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor3d/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor3d/GLTFLoader.js';
+import * as SkeletonUtils from './vendor3d/SkeletonUtils.js';
+import { OrbitControls } from './vendor3d/OrbitControls.js';
+
+const DATA = window.EXTRACTION_REPLAY;
+if (!DATA) throw new Error('extraction_data.js did not load');
+
+// =========================================================================
+// 1. PROCEDURAL WEB AUDIO SFX ENGINE (Off by default, clean user toggle)
+// =========================================================================
+let sfxEnabled = false;
+let audioCtx = null;
+function ensureAudio() {
+  if (!sfxEnabled) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playShot() {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(220, now);
+  osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.1);
+}
+function playBoom() {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(110, now);
+  osc.frequency.exponentialRampToValueAtTime(24, now + 0.45);
+  gain.gain.setValueAtTime(0.28, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.5);
+}
+function playDecoyPing() {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(880, now);
+  osc.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+  gain.gain.setValueAtTime(0.09, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.19);
+}
+
+// =========================================================================
+// 2. THREE.JS SCENE, RENDERER & BRIGHT STUDIO TWILIGHT LIGHTING
+// =========================================================================
+const container = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+// Clean twilight-blue gradient sky dome (#131e33 -> #1f3354)
+function makeSkyBackground() {
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#101a2e');
+  g.addColorStop(0.55, '#192b47');
+  g.addColorStop(1.0, '#233a5e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+scene.background = makeSkyBackground();
+scene.fog = new THREE.FogExp2(0x192b47, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 160);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 8;
+controls.maxDistance = 68;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+function getDefaultCamera() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (aspect < 0.85) {
+    // Portrait mobile: pull back cleanly so full 24m-wide 3-floor tower fits with zero clipping!
+    return { pos: [0.0, 9.2, 46.5], target: [0.0, 5.6, 0.0] };
+  }
+  if (aspect < 1.35) {
+    return { pos: [0.0, 8.8, 33.0], target: [0.0, 5.6, 0.0] };
+  }
+  return { pos: [0.0, 8.2, 26.8], target: [0.0, 5.6, 0.0] };
+}
+function resetCamera() {
+  const def = getDefaultCamera();
+  camera.position.set(...def.pos);
+  controls.target.set(...def.target);
+  controls.update();
+}
+resetCamera();
+
+// Bright clean exterior + interior studio lighting
+const hemiLight = new THREE.HemisphereLight(0xd8e8ff, 0x3b4454, 1.05);
+scene.add(hemiLight);
+
+const sunKey = new THREE.DirectionalLight(0xfff4e0, 1.45);
+sunKey.position.set(-14, 24, 22);
+sunKey.castShadow = true;
+sunKey.shadow.mapSize.set(2048, 2048);
+sunKey.shadow.camera.left = -18;
+sunKey.shadow.camera.right = 18;
+sunKey.shadow.camera.top = 18;
+sunKey.shadow.camera.bottom = -6;
+sunKey.shadow.bias = -0.0004;
+scene.add(sunKey);
+
+const frontFill = new THREE.DirectionalLight(0xbcd8ff, 0.65);
+frontFill.position.set(12, 10, 20);
+scene.add(frontFill);
+
+// Interior warm room lights (brighten noticeably when POWER flips ON!)
+const roomPointLights = [];
+const lightCoords = [
+  [-6.8, 3.6, 0.5], [4.8, 3.6, 0.5],
+  [-8.0, 8.1, 0.5], [0.0, 8.1, 0.5], [8.0, 8.1, 0.5],
+];
+for (const [lx, ly, lz] of lightCoords) {
+  const pl = new THREE.PointLight(0xffe7c2, 9, 14, 1.3);
+  pl.position.set(lx, ly, lz);
+  scene.add(pl);
+  roomPointLights.push(pl);
+}
+
+// =========================================================================
+// 3. 3-FLOOR 6-ROOM CUTAWAY BUILDING GEOMETRY & INTERACTIVE PROPS
+// =========================================================================
+const FLOOR_Y = { 1: 0.0, 2: 4.6, 3: 9.2 };
+const SLAB_H = 0.34;
+const BLDG_W = 24.0;
+const BLDG_D = 6.2;
+
+// Ground asphalt pad + surrounding twilight horizon
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 140),
+  new THREE.MeshStandardMaterial({ color: 0x1b2638, roughness: 0.92 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.02;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Distant stylized city skyline silhouettes for clean depth
+const skyMat = new THREE.MeshStandardMaterial({ color: 0x152238, roughness: 0.9 });
+const bldgSpecs = [
+  [-26, 9, -22, 6, 18, 6], [-18, 13, -26, 7, 26, 7], [-9, 7, -24, 6, 14, 6],
+  [10, 11, -25, 7, 22, 7], [20, 15, -24, 8, 30, 7], [30, 8, -21, 6, 16, 6],
+];
+for (const [x, y, z, w, h, d] of bldgSpecs) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skyMat);
+  m.position.set(x, y, z);
+  scene.add(m);
+}
+
+function makeFloorTex(baseHex, lineHex) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = lineHex; ctx.lineWidth = 3;
+  for (let i = 0; i <= 256; i += 64) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const concreteDark = new THREE.MeshStandardMaterial({ color: 0x2b3648, roughness: 0.78 });
+const wallBackMat  = new THREE.MeshStandardMaterial({ color: 0x3b495e, roughness: 0.82 });
+const wallDivMat   = new THREE.MeshStandardMaterial({ color: 0x324054, roughness: 0.75 });
+const steelTrim    = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 });
+const floor1Mat    = new THREE.MeshStandardMaterial({ map: makeFloorTex('#434f61', '#313b4a'), roughness: 0.74 });
+const floor2Mat    = new THREE.MeshStandardMaterial({ map: makeFloorTex('#505f73', '#3c495b'), roughness: 0.68 });
+const roofMat      = new THREE.MeshStandardMaterial({ map: makeFloorTex('#485466', '#384354'), roughness: 0.80 });
+
+const towerGroup = new THREE.Group();
+scene.add(towerGroup);
+
+// Floor slabs (F1, F2, F3)
+const slabs = [
+  { y: FLOOR_Y[1] - SLAB_H / 2, mat: floor1Mat },
+  { y: FLOOR_Y[2] - SLAB_H / 2, mat: floor2Mat },
+  { y: FLOOR_Y[3] - SLAB_H / 2, mat: roofMat },
+];
+for (const s of slabs) {
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(BLDG_W, SLAB_H, BLDG_D), s.mat);
+  slab.position.set(0, s.y, 0);
+  slab.receiveShadow = true; slab.castShadow = true;
+  towerGroup.add(slab);
+}
+
+// Back wall & side exterior walls (Floors 1 & 2)
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(BLDG_W, 9.2, 0.28), wallBackMat);
+backWall.position.set(0, 4.6, -BLDG_D / 2 + 0.14);
+backWall.receiveShadow = true;
+towerGroup.add(backWall);
+
+// Left solid wall (F1 & F2)
+const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 9.2, BLDG_D), concreteDark);
+leftWall.position.set(-BLDG_W / 2 + 0.16, 4.6, 0);
+leftWall.castShadow = true; leftWall.receiveShadow = true;
+towerGroup.add(leftWall);
+
+// Right wall: F2 solid + F1 breached garage doorway!
+const rightWallF2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.6, BLDG_D), concreteDark);
+rightWallF2.position.set(BLDG_W / 2 - 0.16, 6.9, 0);
+rightWallF2.castShadow = true; rightWallF2.receiveShadow = true;
+towerGroup.add(rightWallF2);
+
+// F1_HALL Breached Street Entry Frame + Red Hazard Glow!
+const breachFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 1.1, BLDG_D), concreteDark);
+breachFrameTop.position.set(BLDG_W / 2 - 0.16, 4.05, 0);
+towerGroup.add(breachFrameTop);
+const breachGlow = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.8, 3.4),
+  new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
+);
+breachGlow.rotation.y = Math.PI / 2;
+breachGlow.position.set(BLDG_W / 2 - 0.08, 1.75, 0.2);
+towerGroup.add(breachGlow);
+const breachLight = new THREE.PointLight(0xff3322, 14, 9, 1.4);
+breachLight.position.set(11.4, 2.5, 0.5);
+towerGroup.add(breachLight);
+
+// Interior cutaway divider arches (slim back-half dividers so front view is 100% open!)
+function addDivider(x, floorNum) {
+  const yBase = FLOOR_Y[floorNum];
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.26, 2.6), wallDivMat);
+  wall.position.set(x, yBase + 2.13, -1.7);
+  wall.receiveShadow = true; wall.castShadow = true;
+  towerGroup.add(wall);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, BLDG_D - 0.2), steelTrim);
+  beam.position.set(x, yBase + 4.05, 0);
+  towerGroup.add(beam);
+}
+addDivider(-1.2, 1); // F1_GEN | F1_HALL
+addDivider(-4.2, 2); // F2_ARMORY | F2_LOBBY
+addDivider(4.2, 2);  // F2_LOBBY | F2_CAFETERIA
+
+// Rooftop low parapet along back & sides (open front!)
+const paraBack = new THREE.Mesh(new THREE.BoxGeometry(BLDG_W, 0.72, 0.25), concreteDark);
+paraBack.position.set(0, FLOOR_Y[3] + 0.36, -BLDG_D / 2 + 0.12);
+towerGroup.add(paraBack);
+for (const sx of [-BLDG_W / 2 + 0.14, BLDG_W / 2 - 0.14]) {
+  const ps = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.72, BLDG_D), concreteDark);
+  ps.position.set(sx, FLOOR_Y[3] + 0.36, 0);
+  towerGroup.add(ps);
+}
+
+// Visible 3D Staircases along back wall connecting F1_HALL <-> F2_LOBBY and F2_LOBBY <-> F3_ROOF!
+function addStaircase(xStart, xEnd, yStart, yEnd, zPos) {
+  const steps = 11;
+  const stairMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65, metalness: 0.35 });
+  const railMat  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.5 });
+  const g = new THREE.Group();
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 1.15), stairMat);
+    step.position.set(xStart + (xEnd - xStart) * t, yStart + (yEnd - yStart) * t, zPos);
+    step.castShadow = true; step.receiveShadow = true;
+    g.add(step);
+  }
+  const dx = xEnd - xStart, dy = yEnd - yStart;
+  const len = Math.hypot(dx, dy);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.08), railMat);
+  rail.position.set((xStart + xEnd) / 2, (yStart + yEnd) / 2 + 0.75, zPos + 0.56);
+  rail.rotation.z = Math.atan2(dy, dx);
+  g.add(rail);
+  towerGroup.add(g);
+}
+addStaircase(3.4, 0.8, FLOOR_Y[1], FLOOR_Y[2], -2.15);   // F1_HALL -> F2_LOBBY
+addStaircase(-0.8, -3.4, FLOOR_Y[2], FLOOR_Y[3], -2.15); // F2_LOBBY -> F3_ROOF
+
+// Crisp Front-Facing Room Labels on Fascia Slabs!
+function makeSignMesh(text, bg, fg, w = 4.2, h = 0.58) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 76;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 76);
+  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(3, 3, 506, 70);
+  ctx.fillStyle = fg; ctx.font = '900 34px Segoe UI, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 40);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+}
+const roomSigns = [
+  ['F1 GENERATOR',   '#122620', '#4ade80', -6.6, FLOOR_Y[1] - 0.14, 3.13, 4.4],
+  ['F1 HALL · BREACH','#2b1114','#f87171',  5.2, FLOOR_Y[1] - 0.14, 3.13, 5.2],
+  ['F2 ARMORY',      '#29200e', '#facc15', -8.0, FLOOR_Y[2] - 0.14, 3.13, 4.2],
+  ['F2 LOBBY HUB',   '#132238', '#93c5fd',  0.0, FLOOR_Y[2] - 0.14, 3.13, 4.4],
+  ['F2 CAFETERIA',   '#0e2932', '#22d3ee',  8.0, FLOOR_Y[2] - 0.14, 3.13, 4.4],
+  ['F3 ROOFTOP HELIPAD', '#1e1b2e', '#fbbf24', 0.0, FLOOR_Y[3] - 0.14, 3.13, 6.2],
+];
+for (const [txt, bg, fg, x, y, z, w] of roomSigns) {
+  const s = makeSignMesh(txt, bg, fg, w, 0.52);
+  s.position.set(x, y, z);
+  towerGroup.add(s);
+}
+
+// === INTERACTIVE ROOM PROPS ===
+// 1) F1_GEN Industrial Generator + Red/Green Power Beacon
+const genGroup = new THREE.Group();
+genGroup.position.set(-9.6, FLOOR_Y[1], -1.5);
+const genBody = new THREE.Mesh(
+  new THREE.BoxGeometry(2.4, 1.55, 1.4),
+  new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.48, metalness: 0.35 })
+);
+genBody.position.y = 0.78; genBody.castShadow = true; genBody.receiveShadow = true;
+genGroup.add(genBody);
+const genPipe = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.16, 0.16, 1.9, 12),
+  steelTrim
+);
+genPipe.position.set(-0.7, 1.65, -0.35);
+genGroup.add(genPipe);
+const genBeaconMat = new THREE.MeshStandardMaterial({
+  color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 3.5, roughness: 0.2
+});
+const genBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), genBeaconMat);
+genBeacon.position.set(0.65, 1.78, 0.2);
+genGroup.add(genBeacon);
+const genLight = new THREE.PointLight(0xef4444, 10, 8, 1.4);
+genLight.position.set(0.65, 2.2, 0.6);
+genGroup.add(genLight);
+towerGroup.add(genGroup);
+
+// 2) F2_ARMORY Weapon Racks + Animated Gold Crate
+const armoryGroup = new THREE.Group();
+armoryGroup.position.set(-9.8, FLOOR_Y[2], -1.7);
+const rack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.1, 0.45), steelTrim);
+rack.position.set(0, 1.05, -0.75);
+armoryGroup.add(rack);
+const crateBase = new THREE.Mesh(
+  new THREE.BoxGeometry(1.45, 0.72, 0.95),
+  new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.42, metalness: 0.55 })
+);
+crateBase.position.set(0.2, 0.36, 0.25); crateBase.castShadow = true;
+armoryGroup.add(crateBase);
+const crateLidPivot = new THREE.Group();
+crateLidPivot.position.set(0.2, 0.72, -0.22);
+const crateLid = new THREE.Mesh(
+  new THREE.BoxGeometry(1.5, 0.14, 0.98),
+  new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.6 })
+);
+crateLid.position.set(0, 0.07, 0.48);
+crateLidPivot.add(crateLid);
+armoryGroup.add(crateLidPivot);
+const armoryGlow = new THREE.PointLight(0xfacc15, 8, 6, 1.5);
+armoryGlow.position.set(0.2, 1.3, 0.5);
+armoryGroup.add(armoryGlow);
+towerGroup.add(armoryGroup);
+
+// 3) F2_CAFETERIA Tables neatly pushed to back wall so center floor stays wide open!
+const tableMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55 });
+for (const tx of [6.4, 9.6]) {
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.10, 0.95), tableMat);
+  top.position.set(tx, FLOOR_Y[2] + 0.76, -2.15); top.castShadow = true;
+  towerGroup.add(top);
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.75, 0.16), steelTrim);
+  leg.position.set(tx, FLOOR_Y[2] + 0.38, -2.15);
+  towerGroup.add(leg);
+}
+
+// 4) F3_ROOF Helipad "H" Decal + Red Flare Beam + Roof Stair Bulkhead
+function makeHelipadMesh() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 22;
+  ctx.beginPath(); ctx.arc(256, 256, 218, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(156, 118, 42, 276);
+  ctx.fillRect(314, 118, 42, 276);
+  ctx.fillRect(156, 234, 200, 44);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.8, 4.8),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(3.2, FLOOR_Y[3] + 0.02, 0.2);
+  return m;
+}
+towerGroup.add(makeHelipadMesh());
+
+const bulkhead = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.1, 1.8), concreteDark);
+bulkhead.position.set(-4.2, FLOOR_Y[3] + 1.05, -2.0);
+bulkhead.castShadow = true; bulkhead.receiveShadow = true;
+towerGroup.add(bulkhead);
+
+// Red Extraction Flare + Sky Beam
+const flareGroup = new THREE.Group();
+flareGroup.position.set(0.2, FLOOR_Y[3], 1.7);
+flareGroup.visible = false;
+const flareCan = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.08, 0.08, 0.36, 10),
+  new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff1111, emissiveIntensity: 4.0 })
+);
+flareCan.position.y = 0.18;
+flareGroup.add(flareCan);
+const flareBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.55, 0.16, 14.0, 16, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+flareBeam.position.y = 7.2;
+flareGroup.add(flareBeam);
+const flareLight = new THREE.PointLight(0xff3322, 18, 16, 1.3);
+flareLight.position.y = 1.6;
+flareGroup.add(flareLight);
+towerGroup.add(flareGroup);
+
+// 5) Dynamic 3D Barricades (in F2_LOBBY and F3_ROOF, plus F1_HALL if ever built)
+function createBarricadeProp(x, y, z) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x92623a, roughness: 0.85 });
+  const steelBar = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
+  const layers = [];
+  // Vertical posts
+  const posts = new THREE.Group();
+  for (const pz of [-1.15, 1.15]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.18), steelBar);
+    p.position.set(0, 1.1, pz); p.castShadow = true;
+    posts.add(p);
+  }
+  g.add(posts);
+  // 5 stacked fortification tiers (represents level 1..10 cleanly!)
+  for (let i = 0; i < 5; i++) {
+    const isSteel = i >= 3; // Level 7-10 Fortress adds heavy steel armor plates!
+    const plank = new THREE.Mesh(
+      new THREE.BoxGeometry(isSteel ? 0.24 : 0.18, 0.32, 2.55),
+      isSteel ? steelBar : woodMat
+    );
+    plank.position.set((i % 2 ? 0.04 : -0.04), 0.28 + i * 0.38, 0);
+    plank.rotation.x = (i % 2 ? 0.04 : -0.04);
+    plank.castShadow = true; plank.receiveShadow = true;
+    g.add(plank);
+    layers.push(plank);
+  }
+  // Compact barricade level badge sprite
+  const badgeCanvas = document.createElement('canvas');
+  badgeCanvas.width = 160; badgeCanvas.height = 56;
+  const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+  badgeTex.colorSpace = THREE.SRGBColorSpace;
+  const badgeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true }));
+  badgeSprite.scale.set(1.55, 0.54, 1);
+  badgeSprite.position.set(0, 2.55, 0);
+  g.add(badgeSprite);
+
+  let lastLvl = -1;
+  function setLevel(lvl) {
+    g.visible = lvl > 0;
+    if (lvl === lastLvl) return;
+    lastLvl = lvl;
+    const shown = Math.ceil(lvl / 2);
+    layers.forEach((m, idx) => { m.visible = idx < shown; });
+    posts.visible = lvl > 0;
+    const ctx = badgeCanvas.getContext('2d');
+    ctx.clearRect(0, 0, 160, 56);
+    ctx.fillStyle = lvl >= 8 ? 'rgba(20,83,45,0.92)' : 'rgba(15,23,42,0.88)';
+    ctx.beginPath(); ctx.roundRect(6, 6, 148, 44, 10); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = lvl >= 8 ? '#4ade80' : '#f59e0b'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 24px Segoe UI, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`BAR ${lvl}/10`, 80, 29);
+    badgeTex.needsUpdate = true;
+  }
+  setLevel(0);
+  towerGroup.add(g);
+  return { group: g, setLevel };
+}
+const barricades = {
+  F2_LOBBY: createBarricadeProp(3.75, FLOOR_Y[2], 0.35),
+  F3_ROOF:  createBarricadeProp(-2.55, FLOOR_Y[3], 0.25),
+  F1_HALL:  createBarricadeProp(8.2, FLOOR_Y[1], 0.35),
+};
+
+// 6) Multi-Part Animated 3D Rescue Helicopter!
+const chopper = new THREE.Group();
+const bodyMat  = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.38, metalness: 0.45 });
+const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.3 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.8 });
+const fuse = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.35, 1.55), bodyMat);
+fuse.position.set(0, 1.05, 0); fuse.castShadow = true; chopper.add(fuse);
+const nose = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.05, 1.42), glassMat);
+nose.position.set(-2.0, 0.92, 0); chopper.add(nose);
+const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.22, 1.60), stripeMat);
+stripe.position.set(0, 0.82, 0); chopper.add(stripe);
+const tail = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.42, 0.38), bodyMat);
+tail.position.set(3.0, 1.25, 0); chopper.add(tail);
+const fin = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.16), stripeMat);
+fin.position.set(4.35, 1.65, 0); chopper.add(fin);
+// Skids
+for (const sz of [-0.68, 0.68]) {
+  const skid = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.10, 0.12), steelTrim);
+  skid.position.set(-0.2, 0.08, sz); chopper.add(skid);
+  for (const sx of [-1.0, 0.8]) {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.48, 0.10), steelTrim);
+    strut.position.set(sx, 0.32, sz); chopper.add(strut);
+  }
+}
+// Main Rotor + Tail Rotor
+const mainRotor = new THREE.Group();
+mainRotor.position.set(-0.1, 1.92, 0);
+const blade1 = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.05, 0.24), steelTrim);
+const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 6.4), steelTrim);
+mainRotor.add(blade1, blade2);
+chopper.add(mainRotor);
+const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.14), stripeMat);
+tailRotor.position.set(4.45, 1.72, 0.24);
+chopper.add(tailRotor);
+// Chopper searchlight cone
+const chopCone = new THREE.Mesh(
+  new THREE.ConeGeometry(2.6, 7.5, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+chopCone.position.set(-1.6, -2.8, 0);
+chopper.add(chopCone);
+chopper.visible = false;
+scene.add(chopper);
+
+// =========================================================================
+// 4. CLEAN NON-CLIPPING ROOM SLOTS & 3D WAYPOINT PATHS
+// =========================================================================
+const ROOM_CENTERS = {
+  F1_GEN:       new THREE.Vector3(-6.4, FLOOR_Y[1], 0.4),
+  F1_HALL:      new THREE.Vector3(4.6,  FLOOR_Y[1], 0.4),
+  F2_ARMORY:    new THREE.Vector3(-8.0, FLOOR_Y[2], 0.4),
+  F2_LOBBY:     new THREE.Vector3(0.0,  FLOOR_Y[2], 0.4),
+  F2_CAFETERIA: new THREE.Vector3(8.0,  FLOOR_Y[2], 0.4),
+  F3_ROOF:      new THREE.Vector3(0.0,  FLOOR_Y[3], 0.4),
+};
+
+// Dedicated, well-spaced floor slots per room so ZERO characters clip walls or overlap!
+const SQUAD_SLOTS = {
+  F1_GEN:       [[-5.2, 0.9], [-6.5, -0.3], [-4.1, -0.4], [-7.5, 1.1]],
+  F1_HALL:      [[0.4,  0.9], [1.6,  -0.3], [0.5,  -0.6], [2.4,   1.2]],
+  F2_ARMORY:    [[-6.4, 0.9], [-7.8,  0.1], [-5.5, -0.5], [-8.8,  1.2]],
+  F2_LOBBY:     [[-2.5, 0.9], [-1.3, -0.2], [-2.7, -0.7], [-0.4,  1.3]],
+  F2_CAFETERIA: [[5.6,  0.9], [6.8,  -0.2], [5.8,  -0.6], [7.2,   1.3]],
+  F3_ROOF:      [[-1.3, 0.9], [-0.1, -0.3], [1.1,   1.2], [-2.1, -0.6]],
+};
+
+const ZOMBIE_SLOTS = {
+  F1_GEN:       [[-2.6, 0.7], [-3.4, -0.5], [-2.3, -0.7], [-3.8, 1.3], [-4.8, -0.8], [-5.5, 1.5]],
+  F1_HALL:      [[5.2,  0.8], [6.6,  -0.3], [7.8,   1.0], [9.0,  -0.5], [5.9, -0.9], [8.5, 1.5], [4.0, 1.4], [10.0, 0.4]],
+  F2_ARMORY:    [[-5.0, 0.6], [-5.8, -0.6], [-6.6,  1.2], [-7.2, -0.5], [-4.8, 1.4], [-8.2, 0.8]],
+  F2_LOBBY:     [[1.4,  0.9], [2.5,  -0.2], [1.1,  -0.7], [2.8,   1.3], [0.2, -0.9], [2.1, 0.3]],
+  F2_CAFETERIA: [[6.4,  0.8], [7.7,  -0.2], [9.0,   0.9], [10.1, -0.3], [7.0, 1.5], [9.8, 1.4]],
+  F3_ROOF:      [[6.2,  0.8], [7.4,  -0.4], [8.6,   0.9], [9.6,  -0.5], [6.8, 1.5], [8.0, -0.8]],
+};
+
+const BRUTE_SLOTS = {
+  F1_GEN:       [-3.2, 0.2],
+  F1_HALL:      [7.4,  0.2],
+  F2_ARMORY:    [-6.0, 0.2],
+  F2_LOBBY:     [1.9,  0.2],
+  F2_CAFETERIA: [8.8,  0.3],
+  F3_ROOF:      [7.6,  0.2],
+};
+
+const ROOM_FLOOR = { F1_GEN: 1, F1_HALL: 1, F2_ARMORY: 2, F2_LOBBY: 2, F2_CAFETERIA: 2, F3_ROOF: 3 };
+const ROOM_ADJ = {
+  F1_GEN: ['F1_HALL'],
+  F1_HALL: ['F1_GEN', 'F2_LOBBY'],
+  F2_LOBBY: ['F1_HALL', 'F2_ARMORY', 'F2_CAFETERIA', 'F3_ROOF'],
+  F2_ARMORY: ['F2_LOBBY'],
+  F2_CAFETERIA: ['F2_LOBBY'],
+  F3_ROOF: ['F2_LOBBY'],
+};
+
+function roomPath(a, b) {
+  if (a === b) return [a];
+  const q = [[a]], seen = new Set([a]);
+  while (q.length) {
+    const p = q.shift();
+    const cur = p[p.length - 1];
+    for (const nxt of ROOM_ADJ[cur] || []) {
+      if (nxt === b) return [...p, nxt];
+      if (!seen.has(nxt)) { seen.add(nxt); q.push([...p, nxt]); }
+    }
+  }
+  return [a];
+}
+
+function slotVec(room, xz) {
+  return new THREE.Vector3(xz[0], FLOOR_Y[ROOM_FLOOR[room]], xz[1]);
+}
+
+function build3DWaypoints(fromRoom, fromXZ, toRoom, toXZ) {
+  const pts = [slotVec(fromRoom, fromXZ)];
+  if (fromRoom === toRoom) return pts;
+  const rpath = roomPath(fromRoom, toRoom);
+  for (let i = 0; i < rpath.length - 1; i++) {
+    const a = rpath[i], b = rpath[i + 1];
+    if (a === 'F1_HALL' && b === 'F2_LOBBY') {
+      pts.push(new THREE.Vector3(3.4, FLOOR_Y[1], -1.8));
+      pts.push(new THREE.Vector3(0.8, FLOOR_Y[2], -1.8));
+    } else if (a === 'F2_LOBBY' && b === 'F1_HALL') {
+      pts.push(new THREE.Vector3(0.8, FLOOR_Y[2], -1.8));
+      pts.push(new THREE.Vector3(3.4, FLOOR_Y[1], -1.8));
+    } else if (a === 'F2_LOBBY' && b === 'F3_ROOF') {
+      pts.push(new THREE.Vector3(-0.8, FLOOR_Y[2], -1.8));
+      pts.push(new THREE.Vector3(-3.4, FLOOR_Y[3], -1.8));
+    } else if (a === 'F3_ROOF' && b === 'F2_LOBBY') {
+      pts.push(new THREE.Vector3(-3.4, FLOOR_Y[3], -1.8));
+      pts.push(new THREE.Vector3(-0.8, FLOOR_Y[2], -1.8));
+    } else {
+      // Same-floor doorway midpoint
+      const midX = (ROOM_CENTERS[a].x + ROOM_CENTERS[b].x) * 0.5;
+      pts.push(new THREE.Vector3(midX, FLOOR_Y[ROOM_FLOOR[a]], 0.3));
+    }
+  }
+  pts.push(slotVec(toRoom, toXZ));
+  return pts;
+}
+
+function samplePath(pts, tNorm) {
+  if (pts.length === 1) return { pos: pts[0].clone(), dir: new THREE.Vector3(1, 0, 0) };
+  const clamped = Math.max(0, Math.min(1, tNorm));
+  let total = 0;
+  const segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = pts[i].distanceTo(pts[i + 1]);
+    segs.push(d); total += d;
+  }
+  if (total < 1e-4) return { pos: pts[0].clone(), dir: new THREE.Vector3(1, 0, 0) };
+  let target = clamped * total;
+  for (let i = 0; i < segs.length; i++) {
+    if (target <= segs[i] || i === segs.length - 1) {
+      const f = segs[i] > 1e-5 ? target / segs[i] : 1;
+      const pos = new THREE.Vector3().lerpVectors(pts[i], pts[i + 1], f);
+      const dir = new THREE.Vector3().subVectors(pts[i + 1], pts[i]).normalize();
+      return { pos, dir };
+    }
+    target -= segs[i];
+  }
+  return { pos: pts[pts.length - 1].clone(), dir: new THREE.Vector3(1, 0, 0) };
+}
+
+// =========================================================================
+// 5. COMPACT FLOATING ROLE TAGS & BOSS BRUTE HP BAR SPRITES
+// =========================================================================
+function createRoleTag(label, colorHex) {
+  const c = document.createElement('canvas');
+  c.width = 160; c.height = 66;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(1.38, 0.56, 1);
+  let lastKey = '';
+  function update(hp, maxHp) {
+    const key = `${hp}/${maxHp}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 160, 66);
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.88)';
+    ctx.beginPath(); ctx.roundRect(6, 4, 148, 56, 10); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = colorHex; ctx.stroke();
+    ctx.fillStyle = colorHex; ctx.font = '900 22px Segoe UI, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText(label, 80, 29);
+    // Mini HP bar
+    const pct = Math.max(0, Math.min(1, hp / maxHp));
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(18, 40, 124, 11);
+    ctx.fillStyle = pct > 0.45 ? '#22c55e' : (pct > 0.22 ? '#f59e0b' : '#ef4444');
+    ctx.fillRect(18, 40, Math.round(124 * pct), 11);
+    tex.needsUpdate = true;
+  }
+  update(10, 10);
+  return { sprite: sp, update };
+}
+
+function createBruteBar() {
+  const c = document.createElement('canvas');
+  c.width = 240; c.height = 74;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(2.35, 0.72, 1);
+  let lastHp = -99;
+  function update(hp) {
+    if (hp === lastHp) return;
+    lastHp = hp;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 240, 74);
+    ctx.fillStyle = 'rgba(28, 8, 12, 0.94)';
+    ctx.beginPath(); ctx.roundRect(6, 4, 228, 64, 12); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#ef4444'; ctx.stroke();
+    ctx.fillStyle = '#fca5a5'; ctx.font = '900 22px Segoe UI, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText(`BOSS BRUTE  ${hp}/22`, 120, 29);
+    const pct = Math.max(0, Math.min(1, hp / 22));
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(18, 42, 204, 15);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(18, 42, Math.round(204 * pct), 15);
+    tex.needsUpdate = true;
+  }
+  update(22);
+  return { sprite: sp, update };
+}
+
+// =========================================================================
+// 6. DYNAMIC VFX POOLS (TRACERS, DECOY SONAR, C4 TRAPS, FIREBALLS, DEBRIS)
+// =========================================================================
+const fxGroup = new THREE.Group();
+scene.add(fxGroup);
+
+// Active Decoy prop + pulsing cyan sonar rings (reusable per room)
+const decoyProp = new THREE.Group();
+const decoyCore = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.14, 0.14, 0.34, 14),
+  new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 3.2 })
+);
+decoyCore.position.y = 0.17;
+decoyProp.add(decoyCore);
+const sonarRings = [];
+for (let i = 0; i < 3; i++) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.44, 32),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  decoyProp.add(ring);
+  sonarRings.push(ring);
+}
+decoyProp.visible = false;
+fxGroup.add(decoyProp);
+
+// Flying Decoy Arc Canister
+const flyingDecoy = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10),
+  new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+);
+flyingDecoy.visible = false;
+fxGroup.add(flyingDecoy);
+
+// Armed C4 Trap Props (up to 3 rooms)
+const trapProps = {};
+for (const rid of ['F1_HALL', 'F2_LOBBY', 'F3_ROOF']) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.14, 0.36),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.6 })
+  );
+  base.position.y = 0.07; g.add(base);
+  const led = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff3b30 })
+  );
+  led.position.y = 0.18; g.add(led);
+  const warnRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.68, 28),
+    new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+  );
+  warnRing.rotation.x = -Math.PI / 2; warnRing.position.y = 0.03;
+  g.add(warnRing);
+  const c = ROOM_CENTERS[rid];
+  g.position.set(c.x + (rid === 'F1_HALL' ? 1.8 : 0.8), c.y, 0.65);
+  g.visible = false;
+  fxGroup.add(g);
+  trapProps[rid] = { group: g, led, warnRing };
+}
+
+// Huge Explosive Fireball + Shockwave Ring (reusable for trap detonations!)
+const fireballGroup = new THREE.Group();
+const fbCore = new THREE.Mesh(
+  new THREE.SphereGeometry(1.0, 20, 16),
+  new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+);
+const fbOuter = new THREE.Mesh(
+  new THREE.SphereGeometry(1.45, 20, 16),
+  new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+const fbShock = new THREE.Mesh(
+  new THREE.RingGeometry(0.8, 1.3, 36),
+  new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+fbShock.rotation.x = -Math.PI / 2;
+const fbLight = new THREE.PointLight(0xff7722, 0, 18, 1.2);
+fireballGroup.add(fbCore, fbOuter, fbShock, fbLight);
+fireballGroup.visible = false;
+fxGroup.add(fireballGroup);
+
+// Gunfire Tracer Lines Pool
+const tracerLines = [];
+for (let i = 0; i < 6; i++) {
+  const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]);
+  const mat = new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+  const line = new THREE.Line(geo, mat);
+  line.visible = false;
+  fxGroup.add(line);
+  tracerLines.push(line);
+}
+
+// =========================================================================
+// 7. LOAD ALL 3 REAL RIGGED GLBs (Soldier.glb + zombie_shambler.glb + zombie_brute.glb)
+// =========================================================================
+const loader = new GLTFLoader();
+const loadGLB = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+
+const [soldierGltf, shamblerGltf, bruteGltf] = await Promise.all([
+  loadGLB('./vendor3d/Soldier.glb'),
+  loadGLB('./vendor3d/zombie_shambler.glb'),
+  loadGLB('./vendor3d/zombie_brute.glb'),
+]);
+
+// --- 4 SQUAD ACTORS ---
+const ROLE_SPECS = {
+  HEAVY:    { label: 'HEAVY', color: '#3b82f6', hex: 0x3b82f6, tint: 0x93c5fd, scale: 0.96, slotIdx: 0 },
+  ENGINEER: { label: 'ENG',   color: '#f59e0b', hex: 0xf59e0b, tint: 0xfde68a, scale: 0.90, slotIdx: 1 },
+  SCOUT:    { label: 'SCOUT', color: '#06b6d4', hex: 0x06b6d4, tint: 0xa5f3fc, scale: 0.88, slotIdx: 2 },
+  MEDIC:    { label: 'MEDIC', color: '#10b981', hex: 0x10b981, tint: 0xa7f3d0, scale: 0.90, slotIdx: 3 },
+};
+
+const squadActors = {};
+for (const [role, spec] of Object.entries(ROLE_SPECS)) {
+  const root = new THREE.Group();
+  const model = SkeletonUtils.clone(soldierGltf.scene);
+  model.scale.setScalar(spec.scale);
+  model.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      o.material = o.material.clone();
+      o.material.color.lerp(new THREE.Color(spec.tint), 0.28);
+    }
+  });
+  root.add(model);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.44, 28),
+    new THREE.MeshBasicMaterial({ color: spec.hex, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+  root.add(ring);
+
+  const tag = createRoleTag(spec.label, spec.color);
+  tag.sprite.position.set(0, 2.25 * spec.scale, 0);
+  root.add(tag.sprite);
+
+  scene.add(root);
+  const mixer = new THREE.AnimationMixer(model);
+  const idleClip = THREE.AnimationClip.findByName(soldierGltf.animations, 'Idle') || soldierGltf.animations[0];
+  const runClip  = THREE.AnimationClip.findByName(soldierGltf.animations, 'Run')  || soldierGltf.animations[0];
+  const actions = {
+    Idle: mixer.clipAction(idleClip),
+    Run:  mixer.clipAction(runClip),
+  };
+  actions.Idle.play();
+  squadActors[role] = { root, model, mixer, actions, activeClip: 'Idle', tag, spec };
+}
+
+function setSquadClip(actor, clipName) {
+  if (actor.activeClip === clipName) return;
+  actor.actions[actor.activeClip].fadeOut(0.12);
+  actor.actions[clipName].reset().fadeIn(0.12).play();
+  actor.activeClip = clipName;
+}
+
+// --- POOL OF 16 REAL RIGGED ZOMBIE SHAMBLERS / RUNNERS ---
+const ZOMBIE_POOL_SIZE = 16;
+const zombiePool = [];
+for (let i = 0; i < ZOMBIE_POOL_SIZE; i++) {
+  const root = new THREE.Group();
+  const model = SkeletonUtils.clone(shamblerGltf.scene);
+  const sc = 0.90 + (i % 3) * 0.04;
+  model.scale.setScalar(sc);
+  model.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+  });
+  root.add(model);
+
+  const runnerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.30, 0.40, 22),
+    new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+  );
+  runnerRing.rotation.x = -Math.PI / 2; runnerRing.position.y = 0.03;
+  runnerRing.visible = false;
+  root.add(runnerRing);
+
+  root.visible = false;
+  scene.add(root);
+
+  const mixer = new THREE.AnimationMixer(model);
+  const walkClip = THREE.AnimationClip.findByName(shamblerGltf.animations, 'Walk') || shamblerGltf.animations[0];
+  const atkClip  = THREE.AnimationClip.findByName(shamblerGltf.animations, 'Attack') || walkClip;
+  const actWalk = mixer.clipAction(walkClip);
+  const actAtk  = mixer.clipAction(atkClip);
+  actWalk.play();
+  mixer.setTime((i * 0.27) % 1.4);
+  zombiePool.push({ root, model, runnerRing, mixer, actWalk, actAtk, isAtk: false, baseScale: sc });
+}
+
+// --- REAL 2x HULKING BOSS BRUTE ---
+const bruteRoot = new THREE.Group();
+const bruteModel = SkeletonUtils.clone(bruteGltf.scene);
+bruteModel.scale.setScalar(0.88); // ~2.78m towering beast — massive yet clean headroom under 4.6m slab!
+bruteModel.traverse((o) => {
+  if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+});
+bruteRoot.add(bruteModel);
+
+const bruteRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.72, 0.90, 36),
+  new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+);
+bruteRing.rotation.x = -Math.PI / 2; bruteRing.position.y = 0.03;
+bruteRoot.add(bruteRing);
+
+const bruteBar = createBruteBar();
+bruteBar.sprite.position.set(0, 3.35, 0);
+bruteRoot.add(bruteBar.sprite);
+
+bruteRoot.visible = false;
+scene.add(bruteRoot);
+
+const bruteMixer = new THREE.AnimationMixer(bruteModel);
+const bruteActions = {
+  Walk:  bruteMixer.clipAction(THREE.AnimationClip.findByName(bruteGltf.animations, 'Walk')  || bruteGltf.animations[0]),
+  Smash: bruteMixer.clipAction(THREE.AnimationClip.findByName(bruteGltf.animations, 'Smash') || bruteGltf.animations[0]),
+  Idle:  bruteMixer.clipAction(THREE.AnimationClip.findByName(bruteGltf.animations, 'Idle')  || bruteGltf.animations[0]),
+};
+bruteActions.Walk.play();
+let bruteActiveClip = 'Walk';
+function setBruteClip(name) {
+  if (bruteActiveClip === name) return;
+  bruteActions[bruteActiveClip].fadeOut(0.14);
+  bruteActions[name].reset().fadeIn(0.14).play();
+  bruteActiveClip = name;
+}
+
+// =========================================================================
+// 8. REPLAY STATE MACHINE & 60-FPS TURN CHOREOGRAPHY
+// =========================================================================
+let activeFaction = 'CLAUDE';
+let curTurnIdx = 0;       // 0..5 (Turn 1..6)
+let turnProgress = 0.0;   // 0..1 within current turn
+let playing = true;
+let speedMul = 1.0;
+const TURN_DURATION = 4.2;
+let lastBoomSfxKey = '';
+let lastShotSfxBucket = -1;
+let lastDecoySfxKey = '';
+let shakeIntensity = 0;
+
+// UI DOM refs
+const elCb      = document.getElementById('comicBubble');
+const elCbWho   = document.getElementById('cbWho');
+const elCbText  = document.getElementById('cbText');
+const elFx      = document.getElementById('fxOverlay');
+const elTkPill  = document.getElementById('tickerPill');
+const elTkTurn  = document.getElementById('tickerTurn');
+const elTkText  = document.getElementById('tickerText');
+const elStKills = document.getElementById('stKills');
+const elStHp    = document.getElementById('stHp');
+const elStAmmo  = document.getElementById('stAmmo');
+const elStBrute = document.getElementById('stBrute');
+const elMsPower = document.getElementById('msPower');
+const elMsFlare = document.getElementById('msFlare');
+const elMsChop  = document.getElementById('msChopper');
+const elProg    = document.getElementById('turnProgFill');
+const elPills   = document.getElementById('turnPills');
+
+function projectToScreen(vec3) {
+  const v = vec3.clone().project(camera);
+  return {
+    x: (v.x * 0.5 + 0.5) * window.innerWidth,
+    y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+    visible: v.z < 1,
+  };
+}
+
+function buildTurnPills() {
+  const turns = DATA.factions[activeFaction].turns;
+  elPills.innerHTML = '';
+  turns.forEach((t, idx) => {
+    const b = document.createElement('button');
+    b.className = 't-pill';
+    b.textContent = String(t.turn);
+    b.title = `Turn ${t.turn}: ${t.comic_callout}`;
+    b.onclick = () => { curTurnIdx = idx; turnProgress = 0.0; applyTurnFrame(0.02); };
+    elPills.appendChild(b);
+  });
+}
+
+function updateTabStyles() {
+  document.querySelectorAll('.tab-btn[data-faction]').forEach((btn) => {
+    const f = btn.dataset.faction;
+    btn.className = 'tab-btn' + (f === activeFaction ? ` active-${f}` : '');
+  });
+  const acc = DATA.factions[activeFaction].meta.accent;
+  elTkPill.style.borderLeftColor = acc;
+  elCbWho.style.color = acc === '#38bdf8' ? '#0284c7' : (acc === '#a855f7' ? '#7e22ce' : '#b45309');
+}
+
+function selectFaction(faction) {
+  activeFaction = faction;
+  curTurnIdx = 0;
+  turnProgress = 0.0;
+  lastBoomSfxKey = '';
+  lastDecoySfxKey = '';
+  buildTurnPills();
+  updateTabStyles();
+  applyTurnFrame(0.02);
+}
+
+// Compute where the Brute actually is at turn start / mid / end (handles Turn 4 flare spawn & GPT Turn 5 kill!)
+function getBruteBeatInfo(td) {
+  const startB = td.start.brute;
+  const endB   = td.end.brute;
+  const p = td.parsed;
+
+  let spawnRoom = startB.room;
+  let spawnHp   = startB.hp;
+  if (!spawnRoom && p.brute_spawned_now) {
+    spawnRoom = 'F1_HALL';
+    spawnHp   = 22;
+  }
+
+  let destRoom = endB.room;
+  let destHp   = endB.hp;
+  if (!destRoom && p.brute_vaporized_now) {
+    destRoom = spawnRoom || 'F2_LOBBY';
+    destHp = 0;
+  } else if (!destRoom && p.brute_moves.length > 0) {
+    destRoom = p.brute_moves[p.brute_moves.length - 1].to;
+  } else if (!destRoom && spawnRoom) {
+    destRoom = spawnRoom;
+  }
+
+  return {
+    present: Boolean(spawnRoom || destRoom),
+    spawnedThisTurn: p.brute_spawned_now,
+    vaporizedThisTurn: p.brute_vaporized_now,
+    fromRoom: spawnRoom || destRoom,
+    toRoom: destRoom || spawnRoom,
+    startHp: spawnHp || 22,
+    endHp: destHp,
+    smashes: p.brute_smashes,
+  };
+}
+
+// Pre-build popup HTML for active turn frame (clean zero-leak DOM sync)
+function renderFramePopups(popList) {
+  if (!popList.length) { elFx.innerHTML = ''; return; }
+  let html = '';
+  for (const pop of popList) {
+    const scr = projectToScreen(pop.worldPos);
+    if (!scr.visible) continue;
+    const cx = Math.max(95, Math.min(window.innerWidth - 95, scr.x));
+    const cy = Math.max(76, Math.min(window.innerHeight - 115, scr.y));
+    html += `<div class="fx-pop ${pop.cls || ''}" style="left:${cx.toFixed(0)}px;top:${cy.toFixed(0)}px">${pop.text}</div>`;
+  }
+  elFx.innerHTML = html;
+}
+
+function applyTurnFrame(u) {
+  const fac = DATA.factions[activeFaction];
+  const td = fac.turns[curTurnIdx];
+  const p = td.parsed;
+  const popups = [];
+
+  // --- 1. MILESTONES, POWER LIGHTING & ARMORY CRATE ---
+  const powerOn = td.start.power_on || (p.power_flipped && u >= 0.28);
+  const armoryOpen = td.start.armory_looted || (p.armory_opened && u >= 0.28);
+  const flareOn = td.start.flare_fired || (p.flare_triggered && u >= 0.26);
+  const extractedNow = p.chopper_extracted && u >= 0.72;
+
+  elMsPower.className = 'ms-step' + (powerOn ? ' lit' : '');
+  elMsFlare.className = 'ms-step' + (flareOn ? ' flare-lit' : '');
+  elMsChop.className  = 'ms-step' + (extractedNow ? ' lit' : '');
+
+  genBeaconMat.color.setHex(powerOn ? 0x22c55e : 0xef4444);
+  genBeaconMat.emissive.setHex(powerOn ? 0x22c55e : 0xef4444);
+  genLight.color.setHex(powerOn ? 0x22c55e : 0xef4444);
+  const roomLitIntensity = powerOn ? 16 : 8.5;
+  for (const pl of roomPointLights) pl.intensity = roomLitIntensity;
+
+  crateLidPivot.rotation.x = armoryOpen ? -1.45 : 0.0;
+  armoryGlow.intensity = armoryOpen ? 16 : 6;
+  flareGroup.visible = flareOn;
+  if (flareOn) {
+    flareBeam.scale.x = flareBeam.scale.z = 0.92 + 0.14 * Math.sin(performance.now() * 0.012);
+  }
+
+  if (p.power_flipped && u >= 0.28 && u <= 0.72) {
+    popups.push({ worldPos: new THREE.Vector3(-6.4, FLOOR_Y[1] + 2.8, 0.5), text: 'POWER ON!', cls: 'win' });
+  }
+  if (p.armory_opened && u >= 0.28 && u <= 0.72) {
+    popups.push({ worldPos: new THREE.Vector3(-8.0, FLOOR_Y[2] + 2.8, 0.5), text: 'HEAVY RIFLES + TRAPS + DECOYS!', cls: '' });
+  }
+  if (p.flare_triggered && u >= 0.26 && u <= 0.70) {
+    popups.push({ worldPos: new THREE.Vector3(0.4, FLOOR_Y[3] + 3.2, 1.0), text: 'FLARE FIRED! CHOPPER ETA 2', cls: 'boom' });
+  }
+
+  // --- 2. BARRICADE LEVELS (GROW AT u>=0.25, DROP ON BRUTE SMASH AT u>=0.65) ---
+  for (const rid of ['F2_LOBBY', 'F3_ROOF', 'F1_HALL']) {
+    let lvl = td.start.rooms[rid].barricade;
+    const bInc = p.barricade_changes.find((b) => b.room === rid);
+    if (bInc && u >= 0.25) lvl = bInc.after;
+    if (u >= 0.68) lvl = td.end.rooms[rid].barricade;
+    barricades[rid].setLevel(lvl);
+  }
+
+  // --- 3. SQUAD MOVEMENT ALONG REAL 3D WAYPOINTS & FACING ---
+  let hpSum = 0;
+  let leaderWorldPos = new THREE.Vector3(0, FLOOR_Y[2] + 2.5, 0);
+  const moveT = Math.max(0, Math.min(1, u / 0.34));
+
+  for (const role of ['HEAVY', 'ENGINEER', 'SCOUT', 'MEDIC']) {
+    const sq = td.squad[role];
+    const actor = squadActors[role];
+    const sIdx = actor.spec.slotIdx;
+    const fromXZ = SQUAD_SLOTS[sq.start_room][sIdx];
+    const toXZ   = SQUAD_SLOTS[sq.end_room][sIdx];
+    const hpNow  = u < 0.78 ? sq.start_hp : sq.end_hp;
+    hpSum += hpNow;
+    actor.tag.update(hpNow, sq.max_hp);
+
+    const moved = sq.start_room !== sq.end_room;
+    let pos, yaw;
+
+    if (p.chopper_extracted && u >= 0.76) {
+      // Sprint toward Rescue Chopper doors on F3_ROOF & board!
+      const boardT = Math.min(1, (u - 0.76) / 0.14);
+      const startP = slotVec(sq.end_room, toXZ);
+      const chopDoor = new THREE.Vector3(3.0, FLOOR_Y[3], 0.3);
+      pos = new THREE.Vector3().lerpVectors(startP, chopDoor, boardT);
+      yaw = Math.atan2(chopDoor.x - startP.x, chopDoor.z - startP.z);
+      actor.root.visible = u < 0.90;
+      setSquadClip(actor, boardT < 0.98 ? 'Run' : 'Idle');
+    } else if (moved && moveT < 1.0) {
+      actor.root.visible = true;
+      const pts = build3DWaypoints(sq.start_room, fromXZ, sq.end_room, toXZ);
+      const sample = samplePath(pts, moveT);
+      pos = sample.pos;
+      yaw = Math.atan2(sample.dir.x, sample.dir.z);
+      setSquadClip(actor, 'Run');
+    } else {
+      actor.root.visible = true;
+      pos = slotVec(sq.end_room, toXZ);
+      // Face toward right (zombie breach direction) cleanly
+      yaw = -Math.PI * 0.45;
+      setSquadClip(actor, 'Idle');
+    }
+
+    actor.root.position.copy(pos);
+    // Soldier.glb faces -Z natively, so add PI to align with velocity/target!
+    actor.root.rotation.y = yaw + Math.PI;
+
+    if (role === 'HEAVY') {
+      leaderWorldPos.set(pos.x, pos.y + 2.75, pos.z);
+    }
+  }
+
+  // --- 4. DECOY THROW ARC & BLINKING CYAN SONAR RINGS ---
+  const activeDecoyRoom =
+    (p.decoys_thrown.length && u >= 0.24)
+      ? p.decoys_thrown[0].target
+      : Object.keys(td.start.rooms).find((r) => td.start.rooms[r].decoy_turns > 0);
+
+  if (p.decoys_thrown.length && u >= 0.08 && u < 0.25) {
+    const dt = p.decoys_thrown[0];
+    const throwerPos = squadActors[dt.by].root.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+    const destC = ROOM_CENTERS[dt.target].clone().add(new THREE.Vector3(0, 0.2, 0.5));
+    const arcT = (u - 0.08) / 0.17;
+    flyingDecoy.position.lerpVectors(throwerPos, destC, arcT);
+    flyingDecoy.position.y += Math.sin(arcT * Math.PI) * 2.4;
+    flyingDecoy.visible = true;
+    const dKey = `${activeFaction}-${td.turn}`;
+    if (lastDecoySfxKey !== dKey) { lastDecoySfxKey = dKey; playDecoyPing(); }
+  } else {
+    flyingDecoy.visible = false;
+  }
+
+  if (activeDecoyRoom) {
+    const dc = ROOM_CENTERS[activeDecoyRoom];
+    decoyProp.position.set(dc.x - 0.4, dc.y, 1.15);
+    decoyProp.visible = true;
+    const pulse = (performance.now() * 0.0022) % 1;
+    sonarRings.forEach((ring, idx) => {
+      const ph = (pulse + idx / 3) % 1;
+      ring.scale.setScalar(1.0 + ph * 6.5);
+      ring.material.opacity = (1.0 - ph) * 0.85;
+    });
+    if (p.decoys_thrown.length && u >= 0.24 && u <= 0.68) {
+      popups.push({ worldPos: new THREE.Vector3(dc.x, dc.y + 2.4, 0.8), text: 'DECOY ACTIVE! LURING HORDE', cls: 'decoy' });
+    }
+  } else {
+    decoyProp.visible = false;
+  }
+
+  // --- 5. ARMED C4 EXPLOSIVE TRAPS & FIREBALL DETONATIONS! ---
+  for (const rid of Object.keys(trapProps)) {
+    const hasStart = Boolean(td.start.rooms[rid].trap);
+    const plantedNow = p.traps_planted.some((tr) => tr.room === rid);
+    const detNow = p.explosions.some((ex) => ex.room === rid);
+    const showTrap = (hasStart || (plantedNow && u >= 0.22)) && !(detNow && u >= 0.44);
+    trapProps[rid].group.visible = showTrap;
+    if (showTrap) {
+      const blink = Math.sin(performance.now() * 0.018) > 0;
+      trapProps[rid].led.scale.setScalar(blink ? 1.35 : 0.75);
+      trapProps[rid].warnRing.material.opacity = blink ? 0.85 : 0.35;
+    }
+  }
+
+  // Fireball VFX during u = 0.42 .. 0.76
+  if (p.explosions.length && u >= 0.42 && u <= 0.78) {
+    const ex = p.explosions[0];
+    const exU = (u - 0.42) / 0.36;
+    const rc = ROOM_CENTERS[ex.room];
+    fireballGroup.position.set(rc.x + (ex.room === 'F1_HALL' ? 1.8 : 0.8), rc.y + 1.3, 0.4);
+    fireballGroup.visible = true;
+    const grow = Math.sin(Math.min(1, exU * 1.6) * Math.PI * 0.5);
+    const fade = exU > 0.55 ? 1.0 - (exU - 0.55) / 0.45 : 1.0;
+    fbCore.scale.setScalar(0.5 + grow * 2.1);
+    fbOuter.scale.setScalar(0.7 + grow * 2.9);
+    fbShock.scale.setScalar(0.5 + exU * 5.2);
+    fbCore.material.opacity = 0.92 * fade;
+    fbOuter.material.opacity = 0.68 * fade;
+    fbShock.material.opacity = 0.85 * fade;
+    fbLight.intensity = 42 * fade;
+
+    const bKey = `${activeFaction}-${td.turn}-${ex.room}`;
+    if (lastBoomSfxKey !== bKey) {
+      lastBoomSfxKey = bKey;
+      playBoom();
+      shakeIntensity = 0.36;
+    }
+    const label = ex.vaporized_brute
+      ? 'BOOM! BOSS BRUTE VAPORIZED!'
+      : (ex.brute_dmg > 0
+          ? `TRAP FIREBALL! BRUTE -${ex.brute_dmg} HP`
+          : `TRAP BOOM! ${ex.shamblers_killed + ex.runners_killed} KILLED`);
+    popups.push({ worldPos: new THREE.Vector3(rc.x + 1.0, rc.y + 3.2, 0.8), text: label, cls: 'boom' });
+  } else {
+    fireballGroup.visible = false;
+    fbLight.intensity = 0;
+  }
+
+  // --- 6. GUNFIRE TRACERS (u = 0.30 .. 0.50) ---
+  tracerLines.forEach((l) => { l.visible = false; });
+  if (p.firefights.length && u >= 0.30 && u <= 0.50) {
+    const ff = p.firefights[0];
+    const flicker = Math.floor(u * 60) % 2 === 0;
+    if (flicker) {
+      let lineIdx = 0;
+      const zSlots = ZOMBIE_SLOTS[ff.room];
+      for (const sh of ff.shooters) {
+        if (lineIdx >= tracerLines.length) break;
+        const from = squadActors[sh].root.position.clone().add(new THREE.Vector3(0.2, 1.25, 0));
+        const tgtXZ = zSlots[lineIdx % zSlots.length];
+        const to = slotVec(ff.room, tgtXZ).add(new THREE.Vector3(0, 1.1, 0));
+        tracerLines[lineIdx].geometry.setFromPoints([from, to]);
+        tracerLines[lineIdx].visible = true;
+        lineIdx++;
+      }
+      const bucket = Math.floor(u * 24);
+      if (bucket !== lastShotSfxBucket) { lastShotSfxBucket = bucket; playShot(); }
+    }
+  }
+
+  // --- 7. RIGGED ZOMBIE SHAMBLERS & FAST RUNNERS ---
+  const showEndRooms = u >= 0.66;
+  const srcRooms = showEndRooms ? td.end.rooms : td.start.rooms;
+  let poolIdx = 0;
+
+  for (const rid of Object.keys(ROOM_CENTERS)) {
+    const rdata = srcRooms[rid];
+    const totalR = rdata.runners || 0;
+    const totalS = rdata.shamblers || 0;
+    // Also show freshly spawned Final Horde shamblers in F1_HALL right after Flare fires!
+    const flareExtraS = (!showEndRooms && p.flare_triggered && u >= 0.30 && rid === 'F1_HALL') ? 2 : 0;
+    const slots = ZOMBIE_SLOTS[rid];
+    const shownRun = Math.min(totalR, 3);
+    const shownSh  = Math.min(totalS + flareExtraS, Math.max(0, slots.length - shownRun));
+
+    for (let k = 0; k < shownRun + shownSh && poolIdx < ZOMBIE_POOL_SIZE; k++) {
+      const z = zombiePool[poolIdx++];
+      const isRunner = k < shownRun;
+      const xz = slots[k % slots.length];
+      let zPos = slotVec(rid, xz);
+
+      // Smoothly animate zombies being lured into F2_CAFETERIA or climbing F1_HALL -> F2_LOBBY during u=0.52..0.78!
+      if (showEndRooms && u < 0.78) {
+        const zMove = p.zombie_moves.find((zm) => zm.to === rid);
+        if (zMove) {
+          const zLerp = Math.min(1, (u - 0.66) / 0.12);
+          const fromXZ = ZOMBIE_SLOTS[zMove.from][k % ZOMBIE_SLOTS[zMove.from].length];
+          const wpts = build3DWaypoints(zMove.from, fromXZ, rid, xz);
+          zPos = samplePath(wpts, zLerp).pos;
+        }
+      }
+
+      z.root.position.copy(zPos);
+      // Face left toward squad (or toward decoy if in F2_CAFETERIA)
+      const faceYaw = rid === 'F2_CAFETERIA' ? -Math.PI * 0.35 : -Math.PI * 0.50;
+      z.root.rotation.y = faceYaw;
+      z.runnerRing.visible = isRunner;
+      z.root.visible = true;
+      z.mixer.timeScale = isRunner ? 1.85 : 0.95;
+    }
+  }
+  for (let i = poolIdx; i < ZOMBIE_POOL_SIZE; i++) {
+    zombiePool[i].root.visible = false;
+  }
+
+  // --- 8. REAL 2x HULKING BOSS BRUTE ---
+  const bInfo = getBruteBeatInfo(td);
+  if (bInfo.present && !(bInfo.spawnedThisTurn && u < 0.28)) {
+    const moveB = Math.max(0, Math.min(1, (u - 0.52) / 0.24));
+    let bPos;
+    let bYaw = -Math.PI * 0.45;
+    if (bInfo.fromRoom !== bInfo.toRoom && moveB > 0 && moveB < 1) {
+      const wpts = build3DWaypoints(bInfo.fromRoom, BRUTE_SLOTS[bInfo.fromRoom], bInfo.toRoom, BRUTE_SLOTS[bInfo.toRoom]);
+      const smp = samplePath(wpts, moveB);
+      bPos = smp.pos;
+      bYaw = Math.atan2(smp.dir.x, smp.dir.z);
+      setBruteClip('Walk');
+    } else {
+      const curRoom = moveB >= 1 ? bInfo.toRoom : bInfo.fromRoom;
+      bPos = slotVec(curRoom, BRUTE_SLOTS[curRoom]);
+      bYaw = curRoom === 'F2_CAFETERIA' ? -Math.PI * 0.25 : -Math.PI * 0.42;
+      if (bInfo.smashes.length && u >= 0.52 && u <= 0.74) {
+        setBruteClip('Smash');
+        if (u > 0.58 && u < 0.64) shakeIntensity = Math.max(shakeIntensity, 0.22);
+      } else {
+        setBruteClip('Walk');
+      }
+    }
+
+    // Vaporized collapse on GPT Turn 5!
+    if (bInfo.vaporizedThisTurn && u >= 0.48) {
+      const collapseT = Math.min(1, (u - 0.48) / 0.24);
+      bruteRoot.visible = collapseT < 0.98;
+      bruteModel.scale.setScalar(0.88 * (1.0 - collapseT * 0.85));
+      bruteModel.rotation.x = collapseT * 1.4;
+      bruteBar.update(0);
+    } else {
+      bruteRoot.visible = true;
+      bruteModel.scale.setScalar(0.88);
+      bruteModel.rotation.x = 0;
+      const bHpNow = u < 0.46 ? bInfo.startHp : bInfo.endHp;
+      bruteBar.update(bHpNow);
+    }
+    bruteRoot.position.copy(bPos);
+    bruteRoot.rotation.y = bYaw;
+
+    // Update Brute status strip
+    if (bInfo.vaporizedThisTurn && u >= 0.48) {
+      elStBrute.textContent = 'BRUTE: VAPORIZED!';
+      elStBrute.className = 'brute-dead';
+    } else {
+      const bHpNow = u < 0.46 ? bInfo.startHp : bInfo.endHp;
+      elStBrute.textContent = `BRUTE: ${bHpNow}/22 HP (${moveB >= 1 ? bInfo.toRoom : bInfo.fromRoom})`;
+      elStBrute.className = 'brute-live';
+    }
+  } else {
+    bruteRoot.visible = false;
+    if (curTurnIdx >= 4 && fac.summary.brute_killed) {
+      elStBrute.textContent = 'BRUTE: SLAIN!';
+      elStBrute.className = 'brute-dead';
+    } else {
+      elStBrute.textContent = 'BRUTE: DORMANT';
+      elStBrute.className = 'brute-live';
+    }
+  }
+
+  // --- 9. RESCUE HELICOPTER FLIGHT CHOREOGRAPHY ---
+  if (p.chopper_extracted) {
+    chopper.visible = true;
+    const padPos = new THREE.Vector3(3.2, FLOOR_Y[3] + 0.05, 0.2);
+    if (u < 0.42) {
+      const t = u / 0.42;
+      const ease = 1 - Math.pow(1 - t, 3);
+      chopper.position.lerpVectors(new THREE.Vector3(16.0, 17.5, -2.0), padPos, ease);
+      chopper.rotation.z = 0.14 * (1 - ease);
+    } else if (u < 0.88) {
+      chopper.position.copy(padPos);
+      chopper.rotation.z = 0;
+    } else {
+      const liftT = (u - 0.88) / 0.12;
+      chopper.position.lerpVectors(padPos, new THREE.Vector3(8.0, 16.0, -1.0), liftT);
+      chopper.rotation.z = -0.14 * liftT;
+    }
+    if (u >= 0.55) {
+      popups.push({ worldPos: new THREE.Vector3(2.2, FLOOR_Y[3] + 3.4, 0.6), text: '4/4 EXTRACTED! CHOPPER LIFTOFF!', cls: 'win' });
+    }
+  } else if (flareOn) {
+    chopper.visible = true;
+    const eta = td.end.chopper_eta ?? 2;
+    const hoverX = eta <= 1 ? 11.5 : 17.5;
+    const hoverY = eta <= 1 ? 14.2 : 17.5;
+    chopper.position.set(hoverX, hoverY + Math.sin(performance.now() * 0.003) * 0.25, -2.5);
+    chopper.rotation.z = 0.12;
+  } else {
+    chopper.visible = false;
+  }
+
+  // --- 10. HUD, COMIC SPEECH BUBBLE & TICKER SYNC ---
+  elTkTurn.textContent = `T${td.turn}/6`;
+  elTkText.textContent = td.short_strategy_thought;
+  elStKills.textContent = String(u < 0.5 ? (curTurnIdx > 0 ? fac.turns[curTurnIdx - 1].cum_kills : 0) : td.cum_kills);
+  elStHp.textContent = `${hpSum}/48`;
+  elStAmmo.textContent = String(u < 0.5 ? td.start.inventory.ammo : td.end.inventory.ammo);
+  elProg.style.width = `${Math.round(u * 100)}%`;
+
+  // Update turn pills
+  Array.from(elPills.children).forEach((btn, idx) => {
+    btn.className = 't-pill' + (idx === curTurnIdx ? ' current' : (idx < curTurnIdx ? ' done' : ''));
+  });
+
+  // Position comic speech bubble cleanly above squad leader (clamped inside safe screen bounds!)
+  elCbWho.textContent = `${activeFaction} · TURN ${td.turn}`;
+  elCbText.textContent = `"${td.comic_callout}"`;
+  const cbScr = projectToScreen(leaderWorldPos);
+  if (cbScr.visible) {
+    const padX = Math.min(135, window.innerWidth * 0.34);
+    const minY = window.innerWidth <= 900 ? 156 : 112;
+    const maxY = window.innerHeight - 135;
+    elCb.style.left = `${Math.max(padX, Math.min(window.innerWidth - padX, cbScr.x)).toFixed(0)}px`;
+    elCb.style.top  = `${Math.max(minY, Math.min(maxY, cbScr.y)).toFixed(0)}px`;
+    elCb.style.opacity = '1';
+  } else {
+    elCb.style.opacity = '0';
+  }
+
+  renderFramePopups(popups);
+}
+
+// =========================================================================
+// 9. COMPARE ALL 3 MODAL RENDERER (100% REAL MATCH 1 DATA)
+// =========================================================================
+function buildCompareModal() {
+  const grid = document.getElementById('compareGrid');
+  grid.innerHTML = '';
+  for (const fname of ['CLAUDE', 'GPT', 'GEMINI']) {
+    const f = DATA.factions[fname];
+    const s = f.summary;
+    const col = document.createElement('div');
+    col.className = `cmp-col c-${fname}`;
+
+    const bruteText = s.brute_killed ? 'VAPORIZED (T5)' : 'Lured to Cafeteria';
+    const turnRows = f.turns.map((t) => {
+      const keyAct = Object.entries(t.resolved_actions)
+        .map(([r, a]) => `${r[0]}:${a.replace('F2_', '').replace('F1_', '').replace('F3_', '')}`)
+        .join(' · ');
+      return `<div class="cmp-trow"><strong>T${t.turn}:</strong> "${t.comic_callout}"<br><span style="color:#94a3b8">${keyAct}</span></div>`;
+    }).join('');
+
+    col.innerHTML = `
+      <div class="cmp-name">
+        <h3>${fname}</h3>
+        <span class="cmp-win">${s.extracted}/4 · TURN ${s.extraction_turn}</span>
+      </div>
+      <div class="cmp-arch">${f.meta.archetype} — ${f.meta.signature}</div>
+      <div class="cmp-metrics">
+        <div class="m-box"><div class="m-lbl">Total Kills</div><div class="m-val">${s.total_kills}</div></div>
+        <div class="m-box"><div class="m-lbl">Final Squad HP</div><div class="m-val">${s.final_hp}/${s.max_hp}</div></div>
+        <div class="m-box"><div class="m-lbl">Boss Brute</div><div class="m-val ${s.brute_killed ? 'slain' : ''}">${bruteText}</div></div>
+        <div class="m-box"><div class="m-lbl">Ammo Left</div><div class="m-val">${s.ammo_left}</div></div>
+      </div>
+      <div class="cmp-turns">${turnRows}</div>
+      <button class="watch-btn" data-watch="${fname}">Watch ${fname} 3D Replay &rarr;</button>
+    `;
+    grid.appendChild(col);
+  }
+  grid.querySelectorAll('.watch-btn').forEach((b) => {
+    b.onclick = () => {
+      document.getElementById('compareModal').classList.remove('open');
+      selectFaction(b.dataset.watch);
+    };
+  });
+}
+buildCompareModal();
+
+// =========================================================================
+// 10. UI EVENT WIRING & DETERMINISTIC QA HOOKS
+// =========================================================================
+document.querySelectorAll('.tab-btn[data-faction]').forEach((btn) => {
+  btn.onclick = () => selectFaction(btn.dataset.faction);
+});
+
+const modal = document.getElementById('compareModal');
+document.getElementById('btnCompare').onclick = () => modal.classList.add('open');
+document.getElementById('btnCloseCompare').onclick = () => modal.classList.remove('open');
+modal.onclick = (e) => { if (e.target === modal) modal.classList.remove('open'); };
+
+const btnPlay = document.getElementById('btnPlay');
+btnPlay.onclick = () => {
+  playing = !playing;
+  btnPlay.textContent = playing ? 'Pause' : 'Play';
+  btnPlay.classList.toggle('active', playing);
+};
+
+const speeds = [0.75, 1.0, 1.5];
+let speedIdx = 1;
+const btnSpeed = document.getElementById('btnSpeed');
+btnSpeed.onclick = () => {
+  speedIdx = (speedIdx + 1) % speeds.length;
+  speedMul = speeds[speedIdx];
+  btnSpeed.textContent = `${speedMul}x`;
+};
+
+const btnSfx = document.getElementById('btnSfx');
+btnSfx.onclick = () => {
+  sfxEnabled = !sfxEnabled;
+  btnSfx.textContent = sfxEnabled ? 'SFX On' : 'SFX Off';
+  btnSfx.classList.toggle('active', sfxEnabled);
+  if (sfxEnabled) playDecoyPing();
+};
+
+document.getElementById('btnYt').onclick = () => document.body.classList.add('yt-mode');
+document.getElementById('btnExitYt').onclick = () => document.body.classList.remove('yt-mode');
+document.getElementById('btnResetCam').onclick = resetCamera;
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Deterministic QA API for headless browser inspection
+window.__QA = {
+  ready: false,
+  selectFaction(f) { selectFaction(f); renderer.render(scene, camera); },
+  seekTurn(turn1Based, u) {
+    playing = false;
+    btnPlay.textContent = 'Play';
+    btnPlay.classList.remove('active');
+    curTurnIdx = Math.max(0, Math.min(DATA.factions[activeFaction].turns.length - 1, turn1Based - 1));
+    turnProgress = Math.max(0, Math.min(1, u));
+    applyTurnFrame(turnProgress);
+    for (const a of Object.values(squadActors)) a.mixer.update(0.016);
+    for (const z of zombiePool) if (z.root.visible) z.mixer.update(0.016);
+    if (bruteRoot.visible) bruteMixer.update(0.016);
+    renderer.render(scene, camera);
+  },
+  openCompare(open) {
+    modal.classList.toggle('open', Boolean(open));
+  },
+  setCam(px, py, pz, tx, ty, tz) {
+    camera.position.set(px, py, pz);
+    controls.target.set(tx, ty, tz);
+    controls.update();
+    applyTurnFrame(turnProgress);
+    renderer.render(scene, camera);
+  },
+  resetCam() {
+    resetCamera();
+    applyTurnFrame(turnProgress);
+    renderer.render(scene, camera);
+  },
+  getState() {
+    return {
+      ready: window.__QA.ready,
+      faction: activeFaction,
+      turn: curTurnIdx + 1,
+      u: turnProgress,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      bruteVisible: bruteRoot.visible,
+      zombiesVisible: zombiePool.filter((z) => z.root.visible).length,
+    };
+  },
+};
+
+// Initialize Turn 1 & dismiss loader!
+selectFaction('CLAUDE');
+document.getElementById('loaderOverlay').style.display = 'none';
+window.__QA.ready = true;
+
+// =========================================================================
+// 11. 60-FPS MAIN ANIMATION LOOP
+// =========================================================================
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (playing) {
+    turnProgress += (dt * speedMul) / TURN_DURATION;
+    if (turnProgress >= 1.0) {
+      const totalTurns = DATA.factions[activeFaction].turns.length;
+      if (curTurnIdx < totalTurns - 1) {
+        curTurnIdx++;
+        turnProgress = 0.0;
+      } else {
+        // Hold briefly on victorious liftoff then loop cleanly from Turn 1
+        if (turnProgress >= 1.45) {
+          curTurnIdx = 0;
+          turnProgress = 0.0;
+        }
+      }
+    }
+  }
+
+  applyTurnFrame(Math.min(1.0, turnProgress));
+
+  // Spin helicopter rotors
+  if (chopper.visible) {
+    mainRotor.rotation.y += dt * 22.0;
+    tailRotor.rotation.x += dt * 32.0;
+  }
+
+  // Step all skeletal AnimationMixers
+  const animDt = dt * (playing ? speedMul : 0.75);
+  for (const a of Object.values(squadActors)) a.mixer.update(animDt);
+  for (const z of zombiePool) if (z.root.visible) z.mixer.update(animDt);
+  if (bruteRoot.visible) bruteMixer.update(animDt);
+
+  // Subtle camera shake on explosions & Brute barricade smashes
+  if (shakeIntensity > 0.005) {
+    camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+    camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+    shakeIntensity *= 0.86;
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
