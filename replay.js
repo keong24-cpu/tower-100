@@ -1,5 +1,6 @@
-import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v3';
-import {viewer} from './view.js?match=4v3';
+import {standings,spotlight,bookend} from './broadcast.js?match=4v4';
+import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v4';
+import {viewer} from './view.js?match=4v4';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -7,6 +8,10 @@ const names=['TV BROADCAST','TOP TACTICAL','BEHIND GOAL','FREE 3D ORBIT'];
 const stamps=seconds=>[Math.floor(seconds/60),Math.floor(seconds%60)].map(x=>String(x).padStart(2,'0')).join(':');
 let time=0,active=-1,playing=false,changed=true,prior=null,resume=false;
 const invalidate=()=>{changed=true;};
+const query=new URLSearchParams(location.search);
+let format='interactive',overlay='none',featured=-1;
+const clean=()=>format!=='interactive';
+const vertical=()=>format==='shorts9x16';
 const view=viewer($('pitch'),invalidate);
 function set(el,value){if(el.textContent!==value)el.textContent=value;}
 function add(parent,tag,value,cls){
@@ -126,8 +131,8 @@ export function coaching(seg){
     const alert=keys.length&&prev?add(a,'div',undefined,'switch'):null;
     if(alert){
       const line=add(alert,'div');
-      add(line,'strong',clubs[i]+' SWITCH → ');
-      add(line,'b',keys.slice(0,keys.includes('formation')?2:1).map(k=>labels[k]).join(' · '));
+      add(line,'strong',clean()?'AI TACTIC SWITCH':clubs[i]+' SWITCH → ');
+      if(!vertical())add(line,'b',(clean()?'  ·  ':'')+keys.slice(0,keys.includes('formation')?2:1).map(k=>labels[k]).join(' · '));
     }
     displays[i]={track,code,alert};
     fitCard(a);
@@ -139,7 +144,7 @@ function fitCard(a){
     if(!wrap.clientWidth)continue;
     const quote=wrap.firstChild;
     quote.style.cssText='';
-    const max=2*parseFloat(getComputedStyle(quote).lineHeight)+1;
+    const max=(vertical()&&wrap.matches(".order")?3:2)*parseFloat(getComputedStyle(quote).lineHeight)+1;
     const width=wrap.clientWidth-2*parseFloat(getComputedStyle(wrap).paddingLeft);
     if(quote.offsetHeight>max||quote.scrollWidth>width){
       let w=Math.max(width,quote.scrollWidth);
@@ -230,13 +235,17 @@ function hud({live:f,scene,replay,angle,halfTime,clock}){
     score.hidden=!goal;
     set(score,(final?'FULL TIME   ·   ':'')+clubs[0]+'  '+f.score.join(' – ')+'  '+clubs[1]);
   }
+  const previous=featured,segment=active;
+  if(vertical())featured=spotlight(i,cards);
   updateCards(f,toAir(time));
+  if(vertical()&&(previous!==featured||segment!==active))fitCard(cards[featured]);
+  if(clean())set($('rule'),vertical()?'·  AI vs AI 5v5  ·  100% BLIND AI':'5v5');
 }
 function draw(){
   changed=false;
   const b=broadcast(time);
   hud(b);
-  view.draw(sample(b.scene),b.scene,b.replay,b.angle);
+  view.draw(sample(b.scene),b.scene,b.replay,b.angle,vertical());
   $('loading').hidden=true;
   return {frame:time,scene:b.scene,clock:b.clock,replay:!!b.replay,angle:b.angle};
 }
@@ -282,12 +291,13 @@ for(const e of goals){
 }
 function goalLabel(side){set($('end'),(side>0?'RIGHT':'LEFT')+' GOAL ⇄');}
 function setDirector(on){
-  director=!!on;$('director').setAttribute('aria-pressed',director);
+  director=clean()||!!on;$('director').setAttribute('aria-pressed',director);
   if(director)camera(0,true);
   invalidate();
 }
 $('director').onclick=()=>setDirector(true);
 function camera(i,automatic=false){
+  if(clean()&&!automatic)return;
   if(!automatic&&director)setDirector(false);
   mode=i;
   select($('cameras'),i);set($('view').lastElementChild,names[i]);
@@ -352,7 +362,7 @@ $('brain').onclick=e=>{
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('brain').close();
 };
 document.addEventListener('keydown',e=>{
-  if($('brain').open||e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(clean()||$('brain').open||e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play(!playing);}
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault();seek(Math.floor(time)+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?30:1));
@@ -376,7 +386,7 @@ const pair=add($('scores'),'div',undefined,'pair');
 table(pair,'MATCH 01  /  BOX SCORE',['Club','Ball','Shots','Passes','Saves','Parries'],
   teams.map(t=>{const s=summary.stats[t];return [clubs[teams.indexOf(t)],s.possession_pct+'%',s.shots,s.completed+'/'+s.passes,s.saves,s.parries];}));
 table(pair,'SEASON 1  /  STANDINGS',['Club','MP','W','D','L','GD','Pts'],
-  [[clubs[1],1,1,0,0,'+1',3],['CLAUDE OPUS',0,0,0,0,0,0],[clubs[0],1,0,0,1,-1,0]]);
+  standings);
 const stats=teams.flatMap(team=>Object.values(summary.player_stats[team]).map(p=>({...p,team})));
 stats.sort((a,b)=>b.goals-a.goals||b.assists-a.assists||b.parries-a.parries||b.interceptions-a.interceptions);
 table($('scores'),'PLAYER STATS',['Player','G','A','Shots','Passes','Int','Tkl','Saves','Parries'],
@@ -445,14 +455,49 @@ function sounds(old,f){
   }
   if(f===last){whistle();whistle(.36);whistle(.76);}
 }
-document.addEventListener('click',e=>{if(!audio&&e.target!==$('sound'))toggle(true);},{capture:true});
+document.addEventListener('click',e=>{if(!clean()&&!audio&&e.target!==$('sound'))toggle(true);},{capture:true});
 $('sound').onclick=()=>toggle(!enabled);
 
 function renderAt(f){
   if(!Number.isFinite(f))throw Error('Expected a finite frame');
   seek(f);document.body.classList.add('recording');return draw();
 }
+function setMode(next){
+  if(!['interactive','youtube16x9','shorts9x16'].includes(next))throw Error('Unknown mode');
+  format=next;
+  document.body.dataset.mode=next;
+  document.body.classList.toggle('broadcast',clean());
+  $('brand').lastChild.textContent=clean()?'AI SPORTS ARENA':'AI ARENA';
+  const bar=document.querySelector('.scorebar');
+  const pill=bar.querySelector('.subpill');
+  if(vertical()&&!pill)add(bar,'div',undefined,'subpill').append($('clock'),$('rule'));
+  if(!vertical()&&pill)pill.replaceWith($('clock'),$('rule'));
+  if(clean()){
+    if($('brain').open)$('brain').close();
+    $('speed').value='1';
+    setDirector(true);
+  }else setOverlay('none');
+  active=featured=-1;
+  cards.forEach(c=>c.hidden=false);
+  view.resize();
+  return draw();
+}
+function setOverlay(next){
+  if(!['none','intro','ht','ft'].includes(next))throw Error('Unknown overlay');
+  overlay=next;
+  bookend(next,add,table,stamps);
+  // The stadium changes aspect while the card covers the dock.
+  if(next==='none')active=-1;
+  view.resize();
+  invalidate();
+}
+function setCaption(text){
+  set($('caption'),String(text??'').trim());
+  $('caption').hidden=!$('caption').textContent;
+}
 window.__ARENA_RECORD__={
+  setMode,setOverlay,setCaption,
+  getState(){return {mode:format,overlay,caption:$('caption').textContent,playing,director,frame:time,angle:broadcast(time).angle};},
   pause(){play(false);},seekFrame:renderAt,renderAt,
   renderTick(t){return renderAt(fromAir(t));},
   get totalTicks(){return toAir(last)+1;},
@@ -464,4 +509,10 @@ window.__ARENA_RECORD__={
   setDirector(on){setDirector(on);return draw();}
 };
 export const measure=()=>{const result=view.measure();draw();return result;};
-camera(0,true);play(true);requestAnimationFrame(animate);
+const requested=query.get('record');
+if(['1','youtube','16x9'].includes(requested))setMode('youtube16x9');
+else if(['shorts','9x16'].includes(requested))setMode('shorts9x16');
+else camera(0,true);
+setCaption(query.get('caption'));
+if(['intro','ht','ft'].includes(query.get('overlay')))setOverlay(query.get('overlay'));
+play(true);requestAnimationFrame(animate);

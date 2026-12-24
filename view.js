@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {OrbitControls} from './vendor3d/OrbitControls.js?match=4v3';
-import {stadium,paint} from './stadium.js?match=4v3';
-import {football,players} from './squad.js?match=4v3';
-import match,{frames,lineup} from './match.js?match=4v3';
+import {OrbitControls} from './vendor3d/OrbitControls.js?match=4v4';
+import {stadium,paint} from './stadium.js?match=4v4';
+import {football,players} from './squad.js?match=4v4';
+import match,{frames,lineup} from './match.js?match=4v4';
 
 export const direction=(j,half)=>(j?-1:1)*(half===2?-1:1);
 function tactical(scene,canvas){
@@ -118,6 +118,42 @@ function tactical(scene,canvas){
   };
 }
 
+// Frame the action in the native portrait feed. Fit both uprights and the
+// scorer in camera space at every replay sample, including fractional ticks.
+export function verticalCamera(camera,frame,goal,pass){
+  const b=frame.ball;
+  if(!goal){
+    const {x,y}=frame.focus,attack=T.MathUtils.smoothstep(Math.abs(x),9,18);
+    const aim=.65*x+.35*b.x,depth=-.72*y-.28*b.y;
+    const lead=attack*(Math.sign(x)*18.4-aim)*.32;
+    camera.position.set(aim*.91,6.4-attack,depth+10.3-attack);
+    camera.lookAt(aim+lead,.72,depth*.92);
+    camera.fov=2*Math.atan(.45/Math.min(camera.aspect,1.12))*180/Math.PI;
+  }else{
+    const s=Math.sign(goal.x),p=frame.players.find(q=>q.name===goal.name);
+    const target=new T.Vector3((goal.x+p.x)*.5,1.02,-p.y*.4);
+    if(pass===1){
+      camera.position.set(s*25.3,1.88,-goal.y*.31);
+      target.z=-p.y*.22;
+    }else{
+      camera.position.set(target.x-s*3.8,2.38,target.z+Math.sign(goal.y)*7.4);
+    }
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const pt=new T.Vector3();
+    let tangent=.33;
+    function fit(x,h,z){
+      pt.set(x,h,z).applyMatrix4(camera.matrixWorldInverse);
+      tangent=Math.max(tangent,Math.abs(pt.x)/(-pt.z*.88*camera.aspect),Math.abs(pt.y)/(-pt.z*.68));
+    }
+    for(const z of [-2.29,2.29])for(const h of [0,2.3])fit(goal.x,h,z);
+    for(const dx of [-.48,.48])for(const h of [0,2.02])fit(p.x+dx,h,-p.y);
+    fit(b.x,b.z,-b.y);
+    camera.fov=2*Math.atan(tangent)*180/Math.PI;
+  }
+  camera.updateProjectionMatrix();
+}
+
 export function viewer(canvas,invalidate){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'default'});
   const scene=new T.Scene(),stadiumView=stadium(scene),pose=players(scene),ball=football(scene,frames),map=tactical(scene,canvas);
@@ -162,11 +198,13 @@ export function viewer(canvas,invalidate){
     if(mode===3)free(frame);
     invalidate();return end;
   }
-  function draw(frame,time,replay,pass){
+  function draw(frame,time,replay,pass,shorts=false){
     const angle=replay?(pass===1?2:4):mode;
     const {focus:{x,y}}=frame;
     let camera=perspective;
-    if(angle===1){
+    if(shorts){
+      verticalCamera(camera,frame,replay,pass);
+    }else if(angle===1){
       camera=overhead;
       const h=mobile?Math.max(27.9,14/ratio):Math.max(1555/100,22.6/ratio);
       Object.assign(camera,{left:-h*ratio,right:h*ratio,top:h,bottom:-h});
@@ -200,5 +238,5 @@ export function viewer(canvas,invalidate){
     stadiumView(camera,frame,time);pose(frame,time/match.hz);ball(frame,Math.floor(time),camera);
     map(frame,time,angle,mobile||angle===0&&canvas.clientWidth<790,camera);renderer.render(scene,camera);
   }
-  return {setCamera,draw,measure:pose.measure,flip(){end*=-1;invalidate();return end;}};
+  return {resize,setCamera,draw,measure:pose.measure,flip(){end*=-1;invalidate();return end;}};
 }
