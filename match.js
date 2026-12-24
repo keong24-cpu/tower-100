@@ -1,4 +1,4 @@
-import packed from './match4_replay_data.js';
+import packed from './match4_replay_data.js?match=4v2';
 const archive=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
 const source=new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip'));
 const raw=await new Response(source).arrayBuffer();
@@ -32,14 +32,20 @@ export const lineup=match.summary.teams.flatMap(t=>match.rosters[t].players);
 export const goals=match.events.filter(e=>e.event==='Goal');
 for(const e of goals)e.assister=match.rosters[e.team].players.find(p=>p.jersey===e.assist)?.name;
 const restart=(a,b)=>a?.play!==b?.play;
-let play=0;
+// The archive stores absolute field coordinates. Do not mirror players again.
+export const interval=match.events.find(e=>/^half[ _-]?time$/i.test(e.event))?.frame;
+let play=0,half=1;
 for(let i=0;i<match.summary.frames;i++){
   const clock=int()/10000;
   const x=int()/1e4,y=int()/1e4,z=int()/1e4,vx=int()/1e5,vy=int()/1e5,vz=int()/1e5;
   const spin_x=int()/1e4,spin_y=int()/1e4,spin_z=int()/1e4;
   rx+=spin_x/30;ry+=spin_y/30;rz+=spin_z/30;
   const score=[byte(),byte()],seg=byte()-1,flag=byte(),touch=flag%10;
-  if(byte())play++;
+  const cut=byte();
+  const second=i>=match.second_half_frame||match.segments[seg].half===2||byFrame.get(i)?.some(e=>e.half===2)||
+    (i>interval&&cut)||clock>240;
+  if(cut||second&&half===1)play++;
+  if(second)half=2;
   const players=[];
   for(let j=0;j<10;j++){
     players.push({...lineup[j],x:micro(),y:micro(),yaw:micro(),stride:stride(),speed:micro(),vx:micro(),vy:micro(),foot:sign(),dir:sign(),
@@ -53,7 +59,7 @@ for(let i=0;i<match.summary.frames;i++){
   if(pass&&(i-pass.frame>65||touch!==lineup.findIndex(p=>p.name===pass.name)))pass=null;
   const ball={x,y,z,vx,vy,vz,spin_x,spin_y,spin_z,rx,ry,rz,trail:flag>=10||!!pass,touch};
   if(match.engine_exec[action+1]?.[0]===i)action++;
-  frames.push({play,engine_exec:match.engine_exec[action][1],clock,score,seg,ball,players,last,pass});
+  frames.push({half,play,engine_exec:match.engine_exec[action][1],clock,score,seg,ball,players,last,pass});
 }
 if(offset!==bytes.length||offset!==match.summary.frames*match.record)throw Error('Invalid replay length');
 // A symmetric window follows the ball without introducing lag or panning

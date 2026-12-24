@@ -71,32 +71,6 @@ code,pre{overflow-wrap:anywhere;white-space:pre-wrap;color:#cee1ee;font:14px/1.5
 details{margin-top:12px}
 summary{cursor:pointer;font-size:13px;padding:10px 0;color:var(--muted)}
 
-.verified{background:#081321;font:700 12px var(--mono);padding:8px 13px;color:#dcf3ff;letter-spacing:.08em;width:fit-content;border-radius:0 0 7px 7px}
-.scorebar{border-bottom-left-radius:0}
-#coaches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:10px var(--pad) 0;background:linear-gradient(#122433,#080f19)}
-article{position:relative;min-width:0;border:1px solid var(--edge);border-left:4px solid var(--kit);border-radius:10px;padding:12px 17px 10px;background:linear-gradient(105deg,color-mix(in srgb,var(--kit) 12%,#101b26ec),#111d28d9)}
-.coachHead,.order,.previous,.execution,.tags{display:flex;align-items:center;gap:10px}
-.coachHead{font:13px var(--mono);color:#c4d1de}
-.coachHead strong,#brain h2{color:var(--team);font:800 15px Arial;letter-spacing:.045em}
-.coachHead b{font-size:12px;letter-spacing:.035em;color:var(--team);margin-right:auto}
-.coachHead b:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:var(--team);box-shadow:0 0 8px var(--kit);animation:pulse 1.5s ease-in-out infinite}
-.order,.previous{align-items:baseline}
-.order{font-size:clamp(16px,1.08vw,22px);font-weight:600;line-height:1.22;margin:9px 0}
-.order time,.previous time{font:700 14px var(--mono);color:var(--team)}
-.tags{gap:6px;flex-wrap:wrap}
-.tags span{border-radius:4px;border:1px solid var(--edge);padding:3px 7px;color:#c5d2de;font:700 12px var(--mono);background:#ffffff08}
-.tags .changed{color:var(--team);border-color:color-mix(in srgb,var(--team) 60%,transparent);background:color-mix(in srgb,var(--kit) 15%,transparent);box-shadow:0 0 9px color-mix(in srgb,var(--kit) 15%,transparent)}
-.previous{color:#acbdcb;margin:9px 0;font-size:15px;min-height:18px}
-.previous time{color:#9daebf;font-weight:400}
-.execution{border-top:1px solid var(--edge);padding-top:8px;color:#a3b8c9;font:12px var(--mono);letter-spacing:.04em}
-.execution code{color:white;font:700 13px var(--mono)}
-.execution small{margin-left:auto;font-size:11px;color:var(--team)}
-.flash{position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:flash .6s ease-out both}
-.feed{animation:arrive .28s ease-out}
-@keyframes arrive{from{transform:translateY(-4px);opacity:.65}}
-@keyframes flash{from{box-shadow:inset 0 0 0 2px var(--team),inset 0 0 45px color-mix(in srgb,var(--kit) 45%,transparent)}to{box-shadow:inset 0 0 0 0 transparent}}
-@keyframes pulse{50%{opacity:.38}}
-@media(prefers-reduced-motion:reduce){*,:before{animation:none!important}}
 #markers i{position:absolute;top:calc(50% + 4px);height:6px;width:1px;background:#a1b8ce70;pointer-events:none}
 #markers button{top:0;height:23px}
 #jumps{display:flex;gap:14px;position:absolute;right:0;top:0}
@@ -114,26 +88,17 @@ article{position:relative;min-width:0;border:1px solid var(--edge);border-left:4
 #context pre{overflow-wrap:anywhere}
 @media(max-width:1570px){
   :root{--pad:2vw}
-  .coachHead{font-size:12px}.coachHead strong{font-size:13px}.coachHead b{font-size:11px}
-  .tags{gap:4px}.tags span{font-size:11px;padding:3px 5px}
-  .order{margin:6px 0}.previous{margin:6px 0;font-size:14px}
-  article{padding:10px 12px}
 }
 @media(max-width:1300px){
-  .coachHead{flex-wrap:wrap;gap:4px 12px}.coachHead span{flex-basis:100%}
-  .order,.previous{min-height:2.4em;margin:4px 0}
-  .order{font-size:15px}.previous{font-size:13px}
-  .tags span{padding:2px 4px;font-size:10.5px}
-  .execution{padding-top:5px}.execution small{display:none}
   #jumps{gap:3px}#frame{display:none}
   #coaches{gap:8px}#playback{gap:8px}
   #cameras button,#inspect{padding:0 12px}
   .scorebar{height:44px}.scorebar>*{padding:0 12px}
-  .tags{align-content:center;min-height:42px}
+
 }
 @media(max-width:960px){
   #brand,#cameras svg,#inspect svg{display:none}
-  .execution code{font-size:11px}
+
   #cameras button{padding:0 9px}
   #jumps button{font-size:11px;padding:0 4px}
 }
@@ -144,22 +109,10 @@ article{position:relative;min-width:0;border:1px solid var(--edge);border-left:4
   .bug{width:100%}.scorebar{height:36px;border-radius:0}
   .scorebar>*{padding:0 6px;flex:auto;font-size:14px}
   #clock{font-size:16px}#score{font-size:18px}#rule{font-size:10px;letter-spacing:.02em}
-  .verified{width:100%;font-size:10px;text-align:center;padding:5px 0}
-  #stadium{padding-top:57px}
+
+
   #viewbar{bottom:6px;gap:4px}
   #viewbar>*{font-size:9px;min-height:22px;padding:0 6px;letter-spacing:0}
-  #coaches{display:flex;flex-direction:column;gap:5px;padding-top:5px}
-  article{padding:7px 9px;border-left-width:3px;border-radius:8px}
-  .coachHead{font-size:11px;gap:3px 6px}.coachHead strong{font-size:12px}
-  .coachHead b{margin:0 0 0 auto;font-size:11px}
-  .order,.previous{gap:5px;line-height:1.18}
-  .order{min-height:33px;font-size:14px;margin:5px 0 3px}
-  .previous{min-height:28px;font-size:12px;margin:4px 0 2px}
-  .order time,.previous time{font-size:11px}
-  .tags{min-height:37px;gap:3px 4px}
-  .tags span{font-size:10px;padding:1px 4px}
-  .execution{font-size:10px;padding-top:4px;gap:6px}
-  .execution code{font-size:11px}
   #timeline{margin:0 8px;height:66px}
   #markers button{font-size:11px;padding:0 3px;height:20px;top:4px}
   #markers button:first-of-type{transform:translateX(-100%)}
@@ -189,15 +142,6 @@ article{position:relative;min-width:0;border:1px solid var(--edge);border-left:4
   main{min-height:720px}#stadium{min-height:65dvh}
 }
 
-@media(max-width:790px){
-  .tags{display:grid;grid-template-columns:52px 82px 62px auto;column-gap:7px;justify-items:start}
-  .tags span:nth-child(5){grid-column:span 2}
-  .tags span:nth-child(6){grid-column:span 2}
-  .tags span{font-size:11px;white-space:nowrap;padding:1px 5px}
-  .tags span:nth-child(6){margin-left:3px}
-}
-@media(max-width:365px){.tags span{font-size:10px}.tags{column-gap:4px}}
-
 #moment,#replayFlag{position:absolute;z-index:2;top:clamp(17px,3vh,38px);left:52%;transform:translateX(-50%);pointer-events:none}
 #moment{display:grid;grid-template-columns:auto 1fr;align-items:center;background:linear-gradient(108deg,#091a33,#102e50 78%,#142947);box-shadow:0 12px 28px #02122566;border-radius:6px;overflow:hidden;min-width:388px;border-left:6px solid var(--kit)}
 #moment span{align-self:stretch;grid-row:span 2;display:grid;place-items:center;background:var(--kit);font:italic 1000 25px Arial;padding:12px;letter-spacing:-.04em}
@@ -226,11 +170,6 @@ article{position:relative;min-width:0;border:1px solid var(--edge);border-left:4
 #scores tr:nth-child(odd){background:#19283a5e}
 #scores strong{display:block;text-align:center;font:900 25px Arial;background:linear-gradient(110deg,#204687,#066149);padding:13px;border-radius:6px}
 #scores .pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-@media(min-width:1571px){
-  #coaches{height:212px;flex-shrink:0}
-  .order{min-height:2.44em}.previous{min-height:35px}
-  article{display:flex;flex-direction:column;justify-content:space-between}
-}
 @media(max-width:1570px){
   #cameras button,#inspect,#stats,#sound,#director{padding:0 10px;font-size:12px}
   .scorebar>*{padding:0 11px}
@@ -276,32 +215,102 @@ article{position:relative;min-width:0;border:1px solid var(--edge);border-left:4
 .recording *,.recording *:before{animation:none!important;transition:none!important}
 
 
-#clock.air{display:flex;gap:7px;align-items:center;justify-content:center}
-#clock.air:before{content:"LIVE";font:800 10px Arial;color:var(--lime);letter-spacing:.06em}
-#official{color:var(--lime)}
-@media(min-width:1571px){
-  #coaches{height:220px}
-  article{min-height:0}
-  .order{margin:7px 0;min-height:2.44em}
-  .previous{margin:7px 0;min-height:34px}
-  #timeline{margin-top:6px}
-}
-@media(max-width:790px){
-  .coachHead span{min-height:25px}
-  #clock.air:before{font-size:8px}
-  #clock.air{gap:4px}
-  .verified{font-size:9px}
-}
-
-
 .scorebar>*{white-space:nowrap}
-@media(max-width:790px){
-  .scorebar>*{padding:0 4px;letter-spacing:0}
-  .team{font-size:clamp(11px,3.3vw,14px)}
-  #score{font-size:16px}
-  #clock{font-size:14px}
-  #rule{font-size:9px}
-  .verified{font-size:clamp(8px,2.35vw,10px)}
+.team{align-content:center;gap:2px;line-height:1}
+.team small{color:var(--team);font-size:10px;letter-spacing:.17em}
+#clock.air{display:flex;gap:7px}
+@media(min-width:791px) and (max-width:980px){#replayFlag{font-size:12px;padding:9px}}
+@media(min-width:1201px) and (max-width:1650px){#moment,#replayFlag{left:61%}}
+#clock.air:before{content:"LIVE";font:800 10px Arial;color:var(--lime);letter-spacing:.06em}
+#timeline>.verified{position:absolute;right:0;bottom:3px;font:700 11px var(--mono);letter-spacing:.08em;color:#9cafbe}
+#interval{position:absolute;z-index:2;left:50%;top:35%;transform:translateX(-50%);white-space:nowrap;padding:12px 24px;background:#091a33;border-left:5px solid var(--lime);font:900 clamp(16px,2vw,32px) Arial;border-radius:6px}
+#coaches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:11px var(--pad) 0;background:linear-gradient(#122433,#080f19)}
+article{display:grid;grid-template-columns:92px minmax(0,1fr);gap:18px;border:1px solid var(--edge);border-left:4px solid var(--kit);border-radius:11px;padding:13px 20px 13px 14px;background:linear-gradient(108deg,color-mix(in srgb,var(--kit) 14%,#101b26),#101d2a 80%)}
+.formation{display:grid;align-content:center;gap:4px;text-align:center;color:var(--team)}
+.formation svg{width:100%;background:repeating-linear-gradient(#0a322e 0 13%,#0d3a34 13% 26%);border-radius:6px;overflow:visible}
+.formation .lines{fill:none;stroke:#a8f1c280;stroke-width:.9}
+.formation .dot{fill:var(--team);stroke:#f2ffff;stroke-width:.8;filter:drop-shadow(0 0 3px var(--kit))}
+.formation text{font:900 10px Arial;fill:#041429}
+.flank{fill:none;stroke:#daff6e;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;animation:lane 1.25s ease-in-out infinite}
+@keyframes lane{50%{translate:0 -3px;opacity:.65}}
+.formation b{font:900 15px Arial;letter-spacing:.06em}
+.formation small{font:bold 11px Arial;letter-spacing:.05em}
+.gauge{display:flex;gap:3px}
+.gauge i{flex:1;height:5px;background:#ffffff21;border-radius:2px}
+.gauge .lit{background:var(--team);box-shadow:0 0 7px var(--kit)}
+.feed{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0}
+.coachHead,.tags,.execution{display:flex;align-items:center;gap:9px}
+.coachHead,#brain h2{color:var(--team)}
+.coachHead strong{font:900 17px Arial;letter-spacing:.035em}
+.coachHead small,.coachHead span,.coachHead b{white-space:nowrap;font:bold 12px Arial;padding:4px 7px;border-radius:4px;background:#ffffff0e}
+.coachHead small{letter-spacing:.09em;background:color-mix(in srgb,var(--kit) 22%,transparent)}
+.coachHead b{margin-left:auto;border-radius:20px;font-family:var(--mono);background:#061321}
+.coachHead b:before,.execution strong:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--team);box-shadow:0 0 8px var(--kit);animation:pulse 1.5s ease-in-out infinite}
+.coachHead span{color:#dce9f7}
+.order{font-weight:700;font-size:clamp(16px,1.1vw,22px);line-height:1.2;min-height:2.4em;display:flex;align-items:center;text-wrap:pretty}
+.previous{color:#a0b2c4;font-size:15px;line-height:1.2;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tags{gap:7px;flex-wrap:wrap}
+.tags span{border-radius:5px;border:1px solid var(--edge);padding:4px 9px;color:#c1d0e1;font:700 12px Arial;letter-spacing:.025em;background:#ffffff06}
+.tags .changed{color:var(--team);border-color:var(--team);background:color-mix(in srgb,var(--kit) 20%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--kit) 28%,transparent)}
+.execution{border-top:1px solid var(--edge);padding-top:8px;color:var(--team);font:bold 13px Arial}
+.execution code{color:white;font:700 14px var(--mono)}
+@keyframes pulse{50%{opacity:.38}}
+@media(prefers-reduced-motion:reduce){*,:before{animation:none!important}}
+@media(max-width:1460px){
+  article{gap:12px;padding:10px 12px;grid-template-columns:84px minmax(0,1fr)}
+  .coachHead strong{font-size:15px}
+  .feed{gap:6px}.previous{font-size:13px}
+  .tags span{font-size:11px;letter-spacing:0;padding:4px 6px}
 }
-@media(max-width:365px){#clock.air:before{display:none}}
-.recording .scorebar{box-shadow:none}
+@media(max-width:1120px){
+  article{gap:8px;padding:8px;grid-template-columns:78px minmax(0,1fr)}
+  .coachHead,.tags,.execution{gap:4px}
+  .coachHead strong{font-size:13px}
+  .coachHead small,.coachHead span,.coachHead b{font-size:10px;padding:3px 5px}
+  .execution,.execution code{font-size:11px}
+  .order{font-size:14px}
+  .tags span{font-size:10px;padding:3px}
+  #replayFlag{font-size:14px}
+}
+@media(max-width:950px){
+  .tags{flex-wrap:nowrap}
+  .tags span{flex:auto;text-align:center;line-height:1.12}
+  .coachHead small{letter-spacing:0}
+  .coachHead strong{font-size:12px}
+  .order{font-size:13px}
+  .previous{font-size:12px}
+}
+@media(max-width:790px){
+  main{min-height:740px}
+  #coaches{grid-template-columns:minmax(0,1fr);gap:5px;padding:6px 7px 0}
+  article{padding:7px 8px 7px 6px;border-radius:8px;border-left-width:3px}
+  .formation{gap:3px}
+  .formation b{font-size:13px}
+  .formation small{font-size:10px}
+  .feed{gap:4px}
+  .order{font-size:13.5px;line-height:1.16;min-height:2.32em}
+  .coachHead small{letter-spacing:.03em}
+  .execution{padding-top:5px}
+  .execution strong:before,.coachHead b:before{width:5px;height:5px;margin-right:4px}
+  .tags span{font-size:9.5px;display:grid;place-items:center;min-height:28px;padding:2px 4px;text-wrap:balance}
+  .scorebar{height:44px}
+  .scorebar>*{padding:0 4px;letter-spacing:0}
+  .team{font-size:14px;border-bottom-width:3px}
+  .team small{font-size:9px;letter-spacing:.11em}
+  #stadium{padding-top:44px}
+  #clock{font-size:15px}#clock.air{gap:4px}#clock.air:before{font-size:8px}
+  #score{font-size:17px}
+  #rule{font-size:9px}
+  #timeline>.verified{bottom:1px;font-size:9px;letter-spacing:0}
+  #jumps button{height:16px;font-size:10px}
+  #moment,#replayFlag{top:51px}
+  #replayFlag{font-size:clamp(9px,2.8vw,13px);padding:6px 8px;border-left-width:5px}
+  #brain .verified{font-size:10px;letter-spacing:.02em}
+}
+@media(max-width:375px){
+  article{grid-template-columns:66px minmax(0,1fr);gap:5px;padding:6px 4px}
+  .coachHead strong,.execution code,.execution{font-size:10px}
+  .coachHead small,.coachHead span,.coachHead b,.tags span{font-size:9px;padding:3px}
+  #clock.air:before{display:none}
+  .order{font-size:12px}
+}

@@ -1,10 +1,11 @@
 import * as T from 'three';
-import {OrbitControls} from './vendor3d/OrbitControls.js';
-import {stadium,paint} from './stadium.js?match=4';
-import {football,players} from './squad.js?match=4';
-import match,{frames,lineup} from './match.js?match=4';
+import {OrbitControls} from './vendor3d/OrbitControls.js?match=4v2';
+import {stadium,paint} from './stadium.js?match=4v2';
+import {football,players} from './squad.js?match=4v2';
+import match,{frames,lineup} from './match.js?match=4v2';
 
-function tactical(scene){
+export const direction=(j,half)=>(j?-1:1)*(half===2?-1:1);
+function tactical(scene,canvas){
   const teams=match.summary.teams,pi=Math.PI;
   function decal(map,w,h,y){
     const obj=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
@@ -19,6 +20,7 @@ function tactical(scene){
     const t=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false}));scene.add(t);
     t.renderOrder=6;return t;
   });
+  const labels=[];
   const guides=teams.map((team,j)=>{
     const color=match.rosters[team].accent;
     const arrow=decal(paint(1024,128,c=>{
@@ -31,26 +33,36 @@ function tactical(scene){
     }),8,1.64,.016);
     const depth=decal(paint(32,512,c=>{
       c.fillStyle=color;c.fillRect(0,0,32,512);
-    }),.068,19,.012);
+    }),.10,19,.012);
     const ring=decal(paint(256,256,c=>{
       c.strokeStyle=color;c.lineWidth=10;c.shadowColor='#021631';c.shadowBlur=6;
       for(let i=0;i<4;i++){c.beginPath();c.arc(128,128,111,i*pi/2+.14,(i+1)*pi/2-.14);c.stroke();}
     }),1.63,1.63,.028);
     const marks=new Map();
+    let lastChange=-Infinity;
+    const changes=match.segments.map((s,i)=>{
+      if(i&&s.coaches[j].tactic.mark_target!==match.segments[i-1].coaches[j].tactic.mark_target)
+        lastChange=s.start_frame;
+      return lastChange;
+    });
     return (frame,time,angle,mobile,camera)=>{
-      const t=match.segments[frame.seg].coaches[j].tactic,side=j?-1:1;
+      const t=match.segments[frame.seg].coaches[j].tactic,side=direction(j,frame.half);
+      arrow.visible=depth.visible=angle===1;
       const flank={LEFT:-1,CENTER:0,RIGHT:1}[t.focus_flank];
       const span={SHORT_PASS:6,WING_OVERLOAD:9,LONG_COUNTER:12,SHOOT_ON_SIGHT:7}[t.attack_style];
       arrow.position.x=side*(span*.5+1.5);arrow.position.z=flank*7*side+side*.62;
-      arrow.scale.x=span/8;arrow.rotation.y=j*pi;
-      arrow.material.opacity=.61+.17*Math.cos(time*.14);
-      depth.visible=t.pressing!=='MID';depth.position.x=side*(t.pressing==='HIGH'?6:-11);
-      depth.material.opacity=.52;
+      arrow.scale.x=span/8;arrow.rotation.y=side<0?pi:0;
+      arrow.material.opacity=.85+.14*Math.cos(time*.14);
+      depth.position.x=side*({HIGH:6,MID:-2,LOW:-11}[t.pressing]);
+      depth.material.opacity=.75;
       for(const m of marks.values())m.visible=false;
       const target=frame.players.find((p,i)=>(i>=5)!==!!j&&p.jersey===t.mark_target);
-      ring.visible=!!target;
-      if(!target)return;
+      const age=time-changes[frame.seg];
+      ring.visible=!!target&&(angle===1||angle===0&&age<75);
+      ring.material.opacity=angle===1?1:.7*Math.min(1,(75-age)/15);
+      if(!ring.visible)return;
       ring.position.set(target.x,.028,-target.y);ring.scale.setScalar(1+.065*Math.sin(time*.17));
+      if(angle!==1)return;
       if(!marks.has(t.mark_target)){
         marks.set(t.mark_target,decal(paint(384,96,c=>{
           c.fillStyle='#06131cd6';c.beginPath();c.roundRect(1,1,382,94,20);c.fill();
@@ -58,33 +70,32 @@ function tactical(scene){
         }),2.08,.63,.033));
       }
       const m=marks.get(t.mark_target);
-      m.visible=angle===0||angle===1;
-      m.position.set(target.x,.033,-target.y+1.15);
-      if(angle===0&&Math.abs(ring.position.clone().project(camera).x)>.95)m.visible=false;
-      if(angle===0&&m.visible){
-        // Keep the text outside the silhouettes. Retain the ring alone
-        // in a crowded box if there is no clear patch of turf nearby.
-        m.visible=false;
-        for(const [dx,dz] of [[0,1.2],[1.6,.83],[-1.6,.83],[1.92,0],[-1.92,0]]){
-          m.position.set(target.x+dx,.033,-target.y+dz);
-          const pt=m.position.clone().project(camera);
-          if(pt.y<-.81||pt.y>.69||Math.abs(pt.x)>.89)continue;
-          if(frame.players.some(p=>p!==target&&Math.abs(p.x-m.position.x)<1.55&&
-            -p.y>m.position.z-.47&&-p.y<m.position.z+2.9))continue;
-          m.visible=true;break;
-        }
+      m.visible=true;
+      // Try both sides of a tight marking pair before placing the badge.
+      const scale=camera.right*2/canvas.clientWidth;
+      const width=Math.max(2.7,scale*51),height=width*.285;
+      m.scale.set(width/2.08,height/.63,1);
+      m.rotation.y=mobile?-pi/2:0;
+      for(const [dx,dz] of [[0,1.5],[1.9,1.35],[-1.9,1.35],[2.6,0],[-2.6,0],[0,-1.65]]){
+        const x=target.x+(mobile?-dz:dx),z=-target.y+(mobile?dx:dz);
+        m.position.set(x,.033,z);
+        const near=(px,pz,w,h)=>Math.abs(x-px)<(mobile?h:w)&&Math.abs(z-pz)<(mobile?w:h);
+        if(frame.players.some(p=>near(p.x,-p.y,width/2+.5,height/2+.54)))continue;
+        if(labels.some(p=>near(p.x,p.z,width+.35,height+.32)))continue;
+        break;
       }
-      m.scale.setScalar(mobile?1.13:1);
-      m.rotation.y=angle===1&&mobile?-pi/2:0;
+      labels.push(m.position);
     };
   });
   return (frame,time,angle,mobile,camera)=>{
+    labels.length=0;
     tags.forEach((t,i)=>{
-      const p=frame.players[i];t.visible=p.has&&angle!==3;
+      const p=frame.players[i];t.visible=p.has&&angle<2;
       if(!t.visible)return;
       t.position.set(p.x,mobile?2.54:2.29,-p.y);
       if(angle===1)t.position[mobile?'x':'z']-=mobile?-1.4:1.4;
-      const w=angle===1?3:Math.max(1.42,t.position.distanceTo(camera.position)*(mobile?.218:.091));
+      if(angle===1)labels.push(t.position);
+      const w=angle===1?Math.max(3,camera.right*120/canvas.clientWidth):Math.max(1.42,t.position.distanceTo(camera.position)*(mobile?.218:.091));
       t.scale.set(w,w*.22,1);
       if(angle===0){
         // Slide the carrier label sideways when another player is behind it.
@@ -109,7 +120,7 @@ function tactical(scene){
 
 export function viewer(canvas,invalidate){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'default'});
-  const scene=new T.Scene(),stadiumView=stadium(scene),pose=players(scene),ball=football(scene,frames),map=tactical(scene);
+  const scene=new T.Scene(),stadiumView=stadium(scene),pose=players(scene),ball=football(scene,frames),map=tactical(scene,canvas);
   const perspective=new T.PerspectiveCamera(43,1,.08,150);
   const overhead=new T.OrthographicCamera(-22,22,13,-13,.1,130);
   const orbit=new OrbitControls(perspective,canvas);
@@ -151,8 +162,8 @@ export function viewer(canvas,invalidate){
     if(mode===3)free(frame);
     invalidate();return end;
   }
-  function draw(frame,time,replay){
-    const angle=replay?2:mode;
+  function draw(frame,time,replay,pass){
+    const angle=replay?(pass===1?2:4):mode;
     const {focus:{x,y}}=frame;
     let camera=perspective;
     if(angle===1){
@@ -168,11 +179,20 @@ export function viewer(canvas,invalidate){
       camera.fov=(narrow?47:Math.max(35,Math.min(50,83/ratio)))-attack*4;
       camera.position.set(x*track*.81,(narrow?10:11.7)-attack*1.8,(narrow?16:18)-y*.32-attack*1.8);
       camera.lookAt(x*track,.5,-y*.67);camera.updateProjectionMatrix();
+    }else if(angle===4){
+      const side=Math.sign(replay.x),lane=Math.sign(-replay.y)||1;
+      const b=frame.ball;
+      // Track across the box from the finishing side, leaving lead room for the shot.
+      const aim=T.MathUtils.lerp(b.x,side*18,.31);
+      camera.fov=mobile?53:38;
+      camera.position.set(aim+side*2,1.25,lane*(mobile?9:7.2));
+      camera.lookAt(aim,Math.max(.92,b.z*.6+.48),-b.y*.7);
+      camera.updateProjectionMatrix();
     }else if(angle===2){
       const side=replay?Math.sign(replay.x):end;
       camera.fov=mobile?61:44;
-      camera.position.set(side*(mobile?131/5:24.6),mobile?2.06:1.54,replay?-replay.y*.46:-y*.17);
-      camera.lookAt(side*13,1.29,-y*.42);camera.updateProjectionMatrix();
+      camera.position.set(side*(mobile?131/5:24.6),mobile?2.06:1.54,replay?-replay.y*.66:-y*.17);
+      camera.lookAt(side*13,1.08,replay?-replay.y*.3:-y*.42);camera.updateProjectionMatrix();
     }else{
       orbit.update();
     }

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {paint,halo} from './stadium.js?match=4';
-import match,{frames,lineup} from './match.js?match=4';
+import {paint,halo} from './stadium.js?match=4v2';
+import match,{frames,lineup} from './match.js?match=4v2';
 
 const pi=Math.PI, tau=2*pi;
 const palette=k=>match.summary.teams.map(t=>parseInt(match.rosters[t][k].slice(1),16));
@@ -197,7 +197,7 @@ export function players(scene){
       const rise=celebrating?Math.abs(Math.sin(time*6+i))*.19:0;
       let hip=.87+rise+.044*speed*Math.sin(pi*u)-(tackling?.13:0);
       root.rotation.set(0,pi/2+p.yaw,-dir*dive*1.27,'YXZ');
-      if(dive)root.rotation.y=i===0?pi/2:-pi/2;
+      if(dive)root.rotation.y=(i===0?1:-1)*(frame.half===2?-1:1)*pi/2;
       body.rotation.set(.055+.26*speed+(tackling?.38:0)+.19*p.kick,.15*Math.cos(phase)*speed,
         T.MathUtils.clamp(-p.turn*speed*1.5,-.25,.25));
       for(const l of limbs){

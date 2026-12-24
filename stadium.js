@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 const white = 0xe7f2fc, pi = Math.PI;
-import match from './match.js?match=4';
+import match from './match.js?match=4v2';
 let seed = 7401;
 function random() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -74,7 +74,7 @@ function led(c,w,h,event){
   const club=event&&match.rosters[event.team];
   c.fillStyle=club?.primary||'#081423'; c.fillRect(0,0,w,h);
   c.fillStyle=club?.accent||'#b7f949';c.fillRect(0,0,w,4);
-  const text=event?event.event.toUpperCase()+'!!  #'+event.num+' '+event.name:'AI ARENA   ·   SEASON 1   ·   GEMINI PRO vs GPT-5';
+  const text=event?event.event.toUpperCase()+'!!  #'+event.num+' '+event.name:'AI ARENA   ·   SEASON 1   ·   GEMINI / CARBON vs GPT / 6.3 ASTRA';
   c.fillStyle='white';c.font='italic 900 '+(event?90:74)+'px Arial';c.textAlign='center';
   c.shadowColor='#081525';c.shadowBlur=8;c.fillText(text,w/2,92,w-92);c.shadowBlur=0;
   c.fillStyle='#14264736';for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);
@@ -217,7 +217,7 @@ export function stadium(scene){
       ad.map.repeat.x=event?4:2;ad.map.needsUpdate=true;lastAd=event;
     }
     ad.map.offset.x=time*(event?.003:.00093);
-    ad.color.setScalar(event?.9+.48*Math.sin(age*.49)**2:1);
+    ad.color.setScalar(event?.75+1.15*Math.sin(age*.38)**2:1);
     const grid=crowdGrid.attributes.position;
     if((event&&goal)||crowdGrid.userData.active){
       crowdGrid.userData.active=!!(event&&goal);

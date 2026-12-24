@@ -1,5 +1,5 @@
-import match,{frames,sample,goals,lineup} from './match.js?match=4';
-import {viewer} from './view.js?match=4';
+import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v2';
+import {viewer} from './view.js?match=4v2';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -18,95 +18,135 @@ function select(parent,i){
   Array.from(parent.children).forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
 }
 const cards=document.querySelectorAll('article');
-const fields=['formation','pressing','focus_flank','mark_target','attack_style','ball_intent'];
+const clubs=['GEMINI','GPT'],models=['CARBON','6.3 ASTRA'];
+const windows=match.segments.length;
+for(const badge of document.querySelectorAll('.verified'))set(badge,'MATCH 01 · '+windows+' WINDOWS · SHA-256 VERIFIED');
+$('seek').max=last;
 const windowID=i=>'W'+String(i+1).padStart(2,'0');
-function entry(parent,index,i,cls){
-  const s=match.segments[index];
-  const line=add(parent,'div',undefined,cls);
-  if(!s)return;
-  add(line,'time','['+stamps(s.clock)+']');
-  add(line,'span','“'+s.coaches[i].tactic.coaching_callout+'”');
+function trigger(summary){
+  const reason=summary.split('|')[1]||summary;
+  if(/10s/i.test(reason))return '10s CHECK';
+  return reason.match(/box entry|save|parry|goal|shot|kickoff|half time|post/i)?.[0].toUpperCase()||'CHECK';
+}
+function formation(parent,t){
+  const col=add(parent,'div',undefined,'formation');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 92 102');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',t.formation+' · '+t.focus_flank+' attack');
+  col.append(svg);
+  function shape(type,props,content){
+    const item=document.createElementNS(svg.namespaceURI,type);
+    for(const [k,v] of Object.entries(props))item.setAttribute(k,v);
+    if(content!==undefined)item.textContent=content;
+    svg.append(item);
+  }
+  shape('path',{d:'M4 4H88V98H4Z M4 51H88 M26 4V17H66V4 M26 98V85H66V98',class:'lines'});
+  shape('circle',{cx:46,cy:51,r:11,class:'lines'});
+  const lane={LEFT:11,CENTER:46,RIGHT:81}[t.focus_flank];
+  const length=lane!==46?47:t.formation.endsWith('-2')?25:10;
+  shape('path',{d:'M0 '+length+'V0 M-5 6L0 0L5 6',transform:'translate('+lane+' 6)',class:'flank'});
+  const rows=[1,...t.formation.split('-').map(Number)];
+  const numbers=[1,4,7,10,9];
+  rows.forEach((count,row)=>{
+    for(let k=1;k<=count;k++){
+      const x=k*92/(count+1),y=90-row*64/(rows.length-1);
+      shape('circle',{cx:x,cy:y,r:7.7,class:'dot'});
+      shape('text',{x,y:y+3.3,'text-anchor':'middle'},numbers.shift());
+    }
+  });
+  add(col,'b',t.formation);
+  const gauge=add(col,'div',undefined,'gauge');
+  for(let n=0;n<3;n++)add(gauge,'i',undefined,n<=['LOW','MID','HIGH'].indexOf(t.pressing)?'lit':'');
+  add(col,'small',t.pressing+' PRESS');
 }
 export function coaching(seg){
   if(active===seg)return;
   active=seg;
   const s=match.segments[seg];
   cards.forEach((a,i)=>{
-    const c=s.coaches[i];
+    const c=s.coaches[i],t=c.tactic;
     a.replaceChildren();
-    const head=add(a,'div',undefined,'coachHead');
-    add(head,'strong',teams[i]+' COACH');
-    add(head,'b','LIVE PROMPT · '+windowID(seg)+'/26');
-    add(head,'span',s.trigger_summary);
+    formation(a,t);
     const feed=add(a,'div',undefined,'feed');
-    entry(feed,seg,i,'order');
+    const head=add(feed,'div',undefined,'coachHead');
+    add(head,'strong',clubs[i]);add(head,'small',models[i]);
+    add(head,'b',windowID(seg)+'/'+windows);
+    add(head,'span',trigger(s.trigger_summary));
+    add(feed,'div','“'+t.coaching_callout+'”','order');
+    const previous=match.segments[seg-1]?.coaches[i].tactic.coaching_callout;
+    const sub=add(feed,'div',previous?'“'+previous+'”':'','previous');
+    if(previous)sub.title=previous;
     const tags=add(feed,'div',undefined,'tags');
-    for(const key of fields){
-      const value=c.tactic[key],newOrder=Object.hasOwn(c.changed_fields,key);
-      const label=key==='mark_target'?(value?'MARK #'+value:'NO MARK'):
-        key==='pressing'?value+' PRESS':value;
-      const pill=add(tags,'span',label,newOrder?'changed':'held');
-      pill.title=key+' = '+JSON.stringify(value)+(newOrder?' (changed)':' (held)');
+    for(const key of ['attack_style','ball_intent','mark_target']){
+      const value=t[key];
+      const target=key==='mark_target'&&match.rosters[teams[1-i]].players.find(p=>p.jersey===value);
+      const label=key==='mark_target'?(target?'MARK #'+value+' '+target.name:'ZONAL'):value.replaceAll('_',' ');
+      const pill=add(tags,'span',label,Object.hasOwn(c.changed_fields,key)?'changed':'held');
+      pill.title=key.replaceAll('_',' ').toUpperCase();
     }
-    entry(feed,seg-1,i,'previous');
-    const exec=add(a,'div',undefined,'execution');
-    add(exec,'strong','ENGINE EXEC:');
-    add(exec,'code');
-    add(exec,'small',Object.keys(c.changed_fields).length+' CHANGED');
-    add(a,'div',undefined,'flash');
+    const exec=add(feed,'div',undefined,'execution');
+    add(exec,'strong','LIVE:');add(exec,'code');
   });
 }
 
-// The engine supplies 75 stopped ticks. Stretch only the final 30 of
-// those ticks to cover a 114-tick inset, never skipping a live restart.
+// Expand the stopped tail of each goal without consuming kickoff frames.
 let director=true,mode=0;
-const inset=114,hold=45,extra=inset-30;
+const hold=42,angleTicks=69,inset=2*angleTicks,tail=75-hold,extra=inset-tail;
 function toAir(f){
-  return f+goals.reduce((sum,e)=>sum+extra*Math.min(1,Math.max(0,(f-e.frame-hold)/30)),0);
+  return f+goals.reduce((sum,e)=>sum+extra*Math.min(1,Math.max(0,(f-e.frame-hold)/tail)),0);
 }
 function fromAir(t){
   for(const g of goals){
     if(t<=g.frame+hold)break;
-    if(t<g.frame+hold+inset)return g.frame+hold+(t-g.frame-hold)*30/inset;
+    if(t<g.frame+hold+inset)return g.frame+hold+(t-g.frame-hold)*tail/inset;
     t-=extra;
   }
   return t;
 }
+const breakFrame=interval??frames.findIndex(f=>f.half===2);
+export function atHalfTime(f,start=breakFrame){
+  return start>=0&&f>=start&&f<start+75;
+}
 export function broadcast(f,on=director){
   const live=frames[Math.floor(f)],e=live.last;
-  const ticks=on?toAir(f):f;
-  const age=e?ticks-(on?toAir(e.frame):e.frame):Infinity;
-  const replay=on&&e?.event==='Goal'&&age>=hold&&age<hold+inset?e:null;
-  const scene=replay?e.frame-27+(age-hold)*.35:f;
-  return {live,scene,replay,clock:on?(ticks+1)/30:live.clock};
+  const ticks=toAir(f),age=e?ticks-toAir(e.frame):Infinity;
+  const phase=age-hold;
+  const replay=on&&e?.event==='Goal'&&phase>=0&&phase<inset?e:null;
+  const angle=replay?(phase<angleTicks?1:2):0;
+  // Each pass begins before the longest strike (10 frames) and ends in the net.
+  const scene=replay?e.frame-16+(phase-(angle-1)*angleTicks)*.38:f;
+  const halfTime=atHalfTime(f)&&!replay;
+  return {live,scene,replay,angle,halfTime,clock:(ticks+1)/match.hz};
 }
 export function updateCards(f){
   coaching(f.seg);
-  cards.forEach((a,i)=>set(a.querySelector('code'),f.engine_exec[teams[i]]));
+  cards.forEach((a,i)=>set(a.querySelector('code'),f.engine_exec[teams[i]].replace(" -> "," → ")));
 }
-function hud({live:f,scene,replay,clock}){
+function hud({live:f,scene,replay,angle,halfTime,clock}){
   const i=Math.floor(time),final=time===last,e=f.last,goal=e?.event==='Goal';
-  set($('score'),f.score.join(' – '));set($('clock'),stamps(clock));set($('official'),stamps(f.clock));
+  set($('score'),f.score.join(' – '));set($('clock'),stamps(clock));$('interval').hidden=!halfTime;
   $('clock').classList.toggle('air',director);
-  set($('rule'),final?'FT':f.score.every(n=>n===2)?'NEXT GOAL':'5v5');
+  set($('rule'),final?'FT':breakFrame>=0?(halfTime?'HT':f.half===2?'2H':'1H'):f.score.every(n=>n===2)?'NEXT GOAL':'5v5');
   set($('frame'),'F '+String(i).padStart(4,'0'));
   const player=lineup[frames[Math.floor(scene)].ball.touch];
   set($('touch'),'#'+player.jersey+' '+player.name);
-  set($('view').lastElementChild,replay?names[2]:names[mode]);
+  set($('view').lastElementChild,angle===2?'CLOSE-UP FINISH':replay?names[2]:names[mode]);
   $('view').classList.toggle('replaying',!!replay);
   $('replayFlag').hidden=!replay;
+  if(replay)set($('replayFlag'),'REPLAY · ANGLE '+angle+'/2 · '+(angle===1?'BEHIND GOAL':'CLOSE-UP FINISH')+' (0.38×)');
   $('seek').value=i;$('fill').style.width=(time*100/last)+'%';
   $('seek').setAttribute('aria-valuetext',stamps(f.clock)+' frame '+i);
   const m=$('moment');
-  m.hidden=!!replay||!e||i-e.frame>(goal?75:24);
+  m.hidden=halfTime||!!replay||!e||(i-e.frame>=(goal?hold:24)&&!(final&&goal&&i-e.frame===75));
   if(!m.hidden){
     m.className=e.team===teams[0]?'blue':'green';
     const [title,body,caption,score]=m.children;
     set(title,e.event.toUpperCase()+'!');
     set(body,'#'+e.num+' '+e.name+' · '+stamps(e.clock));
-    set(caption,e.assist?'ASSIST: #'+e.assist+' '+e.assister:goal&&e===goals.at(-1)?'SUDDEN DEATH · WINNER':e.team);
+    set(caption,e.assist?'ASSIST: #'+e.assist+' '+e.assister:goal&&breakFrame<0&&e===goals.at(-1)?'SUDDEN DEATH · WINNER':clubs[teams.indexOf(e.team)]);
     score.hidden=!goal;
-    set(score,(final?'FULL TIME   ·   ':'')+teams[0]+'  '+f.score.join(' – ')+'  '+teams[1]);
+    set(score,(final?'FULL TIME   ·   ':'')+clubs[0]+'  '+f.score.join(' – ')+'  '+clubs[1]);
   }
   updateCards(f);
 }
@@ -114,9 +154,9 @@ function draw(){
   changed=false;
   const b=broadcast(time);
   hud(b);
-  view.draw(sample(b.scene),b.scene,b.replay);
+  view.draw(sample(b.scene),b.scene,b.replay,b.angle);
   $('loading').hidden=true;
-  return {frame:time,scene:b.scene,clock:b.clock,replay:!!b.replay};
+  return {frame:time,scene:b.scene,clock:b.clock,replay:!!b.replay,angle:b.angle};
 }
 function play(on){
   if(on&&time===last)time=0;
@@ -133,7 +173,7 @@ function animate(now){
   if(playing&&prior!==null){
     const dt=(now-prior)*.001*match.hz*Number($('speed').value);
     const old=time;
-    time=Math.min(last,director?fromAir(toAir(time)+dt):time+dt);
+    time=Math.min(last,fromAir(toAir(time)+dt));
     sounds(old,time);
     if(time===last)play(false);
   }
@@ -143,33 +183,30 @@ function animate(now){
 }
 document.addEventListener('visibilitychange',()=>{prior=null;});
 $('play').onclick=()=>play(!playing);
-$('seek').oninput=e=>{setDirector(false);seek(+e.target.value);};
-const jumps=[0];
+$('seek').oninput=e=>seek(+e.target.value);
+$('jumps').firstElementChild.onclick=()=>seek(0);
 for(const s of match.segments){
   const tick=add($('markers'),'i');
   tick.style.left=(s.start_frame*100/last)+'%';
 }
-for(const e of match.events.filter(e=>e.event==='Goal')){
+for(const e of goals){
   const frame=e.frame,score=frames[frame].score.join('–');
   const b=add($('markers'),'button',score,'goal '+(e.team===teams[1]?'green':'blue'));
   b.style.left=(frame*100/last)+'%';
   b.dataset.frame=frame;
-  b.title=stamps(e.clock)+' · '+e.team+' '+score+' · #'+e.num+' '+e.name;
+  b.title=stamps(e.clock)+' · '+clubs[teams.indexOf(e.team)]+' '+score+' · #'+e.num+' '+e.name;
   b.setAttribute('aria-label',b.title);
-  b.onclick=()=>seek(frame);
-  jumps.push(frame);
+  b.onclick=()=>{seek(frame-75);setDirector(true);play(true);};
 }
-
-Array.from($('jumps').children).forEach((b,i)=>b.onclick=()=>seek(jumps[i]));
 function goalLabel(side){set($('end'),(side>0?'RIGHT':'LEFT')+' GOAL ⇄');}
 function setDirector(on){
   director=!!on;$('director').setAttribute('aria-pressed',director);
   if(director)camera(0,true);
   invalidate();
 }
-$('director').onclick=()=>setDirector(!director);
+$('director').onclick=()=>setDirector(true);
 function camera(i,automatic=false){
-  if(!automatic)setDirector(false);
+  if(!automatic&&director)setDirector(false);
   mode=i;
   select($('cameras'),i);set($('view').lastElementChild,names[i]);
   $('end').hidden=i!==2;$('reset').hidden=i!==3;
@@ -192,7 +229,7 @@ function log(index){
   $('logBody').scrollTop=0;
   for(const [i,c] of seg.coaches.entries()){
     const col=add($('submissions'),'div',undefined,i?'green':'blue');
-    add(col,'h2',teams[i]+' COACH  /  '+windowID(index));
+    add(col,'h2',clubs[i]+' / '+models[i]+' COACH  /  '+windowID(index));
     disclosure(col,'Prompt received',c.prompt,true);
     disclosure(col,'Coach response · JSON',c.raw,true);
     disclosure(col,'Changed fields',JSON.stringify(c.changed_fields,null,2));
@@ -207,7 +244,7 @@ function log(index){
   disclosure($('context'),'Final match summary',JSON.stringify(match.summary,null,2));
 }
 $('checksum').querySelector('code').textContent=match.proof.head_sha256;
-match.segments.forEach((s,i)=>add($('windows'),'option',windowID(i)+'/26 · '+stamps(s.clock)));
+match.segments.forEach((s,i)=>add($('windows'),'option',windowID(i)+'/'+windows+' · '+stamps(s.clock)));
 $('windows').onchange=()=>log($('windows').selectedIndex);
 $('back').onclick=()=>log($('windows').selectedIndex-1);
 $('next').onclick=()=>log($('windows').selectedIndex+1);
@@ -248,20 +285,20 @@ function table(parent,title,columns,rows){
   const table=add(group,'table');
   for(const [i,row] of [columns,...rows].entries()){
     const tr=add(table,'tr');
-    if(i)tr.className=row[0].startsWith(teams[0])?'blue':row[0].startsWith(teams[1])?'green':'';
+    if(i)tr.className=row[0].startsWith(clubs[0])?'blue':row[0].startsWith(clubs[1])?'green':'';
     for(const value of row)add(tr,i?'td':'th',value);
   }
 }
-add($('scores'),'strong',teams[0]+'　2 – 3　'+teams[1]+'　 · 　FT　'+stamps(summary.seconds));
+add($('scores'),'strong',clubs[0]+'　'+summary.score.join(' – ')+'　'+clubs[1]+'　 · 　FT　'+stamps(summary.seconds));
 const pair=add($('scores'),'div',undefined,'pair');
 table(pair,'MATCH 01  /  BOX SCORE',['Club','Ball','Shots','Passes','Saves','Parries'],
-  teams.map(t=>{const s=summary.stats[t];return [t,s.possession_pct+'%',s.shots,s.completed+'/'+s.passes,s.saves,s.parries];}));
+  teams.map(t=>{const s=summary.stats[t];return [clubs[teams.indexOf(t)],s.possession_pct+'%',s.shots,s.completed+'/'+s.passes,s.saves,s.parries];}));
 table(pair,'SEASON 1  /  STANDINGS',['Club','MP','W','D','L','GD','Pts'],
-  [[teams[1],1,1,0,0,'+1',3],['CLAUDE OPUS',0,0,0,0,0,0],[teams[0],1,0,0,1,-1,0]]);
+  [[clubs[1],1,1,0,0,'+1',3],['CLAUDE OPUS',0,0,0,0,0,0],[clubs[0],1,0,0,1,-1,0]]);
 const stats=teams.flatMap(team=>Object.values(summary.player_stats[team]).map(p=>({...p,team})));
 stats.sort((a,b)=>b.goals-a.goals||b.assists-a.assists||b.parries-a.parries||b.interceptions-a.interceptions);
 table($('scores'),'PLAYER STATS',['Player','G','A','Shots','Passes','Int','Tkl','Saves','Parries'],
-  stats.map(p=>[p.team+'  #'+p.jersey+' '+p.name,p.goals,p.assists,p.shots,p.passes_completed+'/'+p.passes_attempted,
+  stats.map(p=>[clubs[teams.indexOf(p.team)]+'  #'+p.jersey+' '+p.name,p.goals,p.assists,p.shots,p.passes_completed+'/'+p.passes_attempted,
     p.interceptions,p.tackles,p.saves,p.parries]));
 
 // Procedural stadium effects. Only a user gesture can start the context.
@@ -335,8 +372,8 @@ function renderAt(f){
 }
 window.__ARENA_RECORD__={
   pause(){play(false);},seekFrame:renderAt,renderAt,
-  renderTick(t){return renderAt(director?fromAir(t):t);},
-  get totalTicks(){return (director?toAir(last):last)+1;},
+  renderTick(t){return renderAt(fromAir(t));},
+  get totalTicks(){return toAir(last)+1;},
   setCamera(name){
     const i=typeof name==='number'?name:['TV','TOP','GOAL','FREE'].indexOf(name.toUpperCase());
     if(!Number.isInteger(i)||i<0||i>3)throw Error('Unknown camera');
