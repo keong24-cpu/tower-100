@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {OrbitControls} from './vendor3d/OrbitControls.js?match=4v6';
-import {stadium,paint} from './stadium.js?match=4v6';
-import {football,players} from './squad.js?match=4v6';
-import match,{frames,lineup} from './match.js?match=4v6';
+import {OrbitControls} from './vendor3d/OrbitControls.js?match=ep1';
+import {stadium,paint} from './stadium.js?match=ep1';
+import {football,players} from './squad.js?match=ep1';
+import match,{frames,lineup} from './match.js?match=ep1';
 
 export const direction=(j,half)=>(j?-1:1)*(half===2?-1:1);
 function tactical(scene,canvas){
@@ -118,7 +118,16 @@ function tactical(scene,canvas){
   };
 }
 
-// Frame the action in the native portrait feed. Fit both uprights and the
+// Continuous 14-second crane move. No animation state is carried across seeks.
+export function flyover(camera,t){
+  const a=-1.04+1.65*t,r=33-12*t;
+  camera.position.set(r*Math.sin(a),27-14*t,r*Math.cos(a));
+  camera.lookAt(0,1.6+1.4*Math.sin(t*Math.PI),0);
+  camera.fov=camera.aspect<1?63:46;
+  camera.updateProjectionMatrix();
+}
+
+// Frame live portrait action and all Director replays. Fit both uprights and the
 // scorer in camera space at every replay sample, including fractional ticks.
 export function verticalCamera(camera,frame,goal,pass){
   const b=frame.ball;
@@ -136,17 +145,17 @@ export function verticalCamera(camera,frame,goal,pass){
       camera.position.set(s*25.3,1.88,-goal.y*.31);
       target.z=-p.y*.22;
     }else{
-      camera.position.set(target.x-s*3.8,2.38,target.z+Math.sign(goal.y)*7.4);
+      camera.position.set(target.x-s*2.6,2.12,target.z-(Math.sign(p.y)||1)*9.6);
     }
     camera.lookAt(target);
     camera.updateMatrixWorld();
     const pt=new T.Vector3();
-    let tangent=.33;
+    let tangent=.29;
     function fit(x,h,z){
       pt.set(x,h,z).applyMatrix4(camera.matrixWorldInverse);
       tangent=Math.max(tangent,Math.abs(pt.x)/(-pt.z*.88*camera.aspect),Math.abs(pt.y)/(-pt.z*.68));
     }
-    for(const z of [-2.29,2.29])for(const h of [0,2.3])fit(goal.x,h,z);
+    for(const z of [-2.29,2.29])for(const h of [0,2.3])for(const d of [0,1.61])fit(goal.x+s*d,h,z);
     for(const dx of [-.48,.48])for(const h of [0,2.02])fit(p.x+dx,h,-p.y);
     fit(b.x,b.z,-b.y);
     camera.fov=2*Math.atan(tangent)*180/Math.PI;
@@ -198,11 +207,13 @@ export function viewer(canvas,invalidate){
     if(mode===3)free(frame);
     invalidate();return end;
   }
-  function draw(frame,time,replay,pass,shorts=false){
-    const angle=replay?(pass===1?2:4):mode;
+  function draw(frame,time,replay,pass,shorts=false,flight=null){
+    const angle=flight!==null?5:replay?(pass===1?2:4):mode;
     const {focus:{x,y}}=frame;
     let camera=perspective;
-    if(shorts){
+    if(angle===5){
+      flyover(camera,flight);
+    }else if(shorts||replay){
       verticalCamera(camera,frame,replay,pass);
     }else if(angle===1){
       camera=overhead;
@@ -217,20 +228,11 @@ export function viewer(canvas,invalidate){
       camera.fov=(narrow?47:Math.max(35,Math.min(50,83/ratio)))-attack*4;
       camera.position.set(x*track*.81,(narrow?10:11.7)-attack*1.8,(narrow?16:18)-y*.32-attack*1.8);
       camera.lookAt(x*track,.5,-y*.67);camera.updateProjectionMatrix();
-    }else if(angle===4){
-      const side=Math.sign(replay.x),lane=Math.sign(-replay.y)||1;
-      const b=frame.ball;
-      // Track across the box from the finishing side, leaving lead room for the shot.
-      const aim=T.MathUtils.lerp(b.x,side*18,.31);
-      camera.fov=mobile?53:38;
-      camera.position.set(aim+side*2,1.25,lane*(mobile?9:7.2));
-      camera.lookAt(aim,Math.max(.92,b.z*.6+.48),-b.y*.7);
-      camera.updateProjectionMatrix();
     }else if(angle===2){
-      const side=replay?Math.sign(replay.x):end;
+      const side=end;
       camera.fov=mobile?61:44;
-      camera.position.set(side*(mobile?131/5:24.6),mobile?2.06:1.54,replay?-replay.y*.66:-y*.17);
-      camera.lookAt(side*13,1.08,replay?-replay.y*.3:-y*.42);camera.updateProjectionMatrix();
+      camera.position.set(side*(mobile?131/5:24.6),mobile?2.06:1.54,-y*.17);
+      camera.lookAt(side*13,1.08,-y*.42);camera.updateProjectionMatrix();
     }else{
       orbit.update();
     }

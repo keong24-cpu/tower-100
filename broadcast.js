@@ -1,6 +1,6 @@
-import match,{frames,goals,interval} from './match.js?match=4v6';
+import match,{frames,goals,interval} from './match.js?match=ep1';
 
-const {teams,score,stats}=match.summary;
+const {teams,score}=match.summary;
 const clubs=['GEMINI','GPT'],colors=['blue','green'];
 const side=e=>teams.indexOf(e.team);
 const other=i=>1-i;
@@ -19,7 +19,9 @@ frames.forEach((f,i)=>{
   const holder=+(f.ball.touch>=5),segment=match.segments[f.seg];
   if(i===segment.start_frame){
     const changes=segment.coaches.map(c=>Object.keys(c.changed_fields).some(k=>switches.has(k)));
-    if(changes[holder])active=holder;
+    const keeper=segment.coaches.findIndex(c=>Object.hasOwn(c.changed_fields,"keeper_plan"));
+    if(keeper>=0)active=keeper;
+    else if(changes[holder])active=holder;
     else if(changes[other(holder)])active=other(holder);
   }
   while(match.events[cursor]?.frame===i){
@@ -36,7 +38,7 @@ export function spotlight(index,cards){
   const t=match.segments[frames[index].seg].coaches[j].tactic;
   const target=match.rosters[teams[i]].players.find(p=>p.jersey===t.mark_target);
   const mark=target?'MARK #'+target.jersey+' '+target.name:'ZONAL';
-  const text='vs '+clubs[j]+'   ·   '+t.formation+' '+t.pressing+(t.pressing==='LOW'?' BLOCK':' PRESS')+'   ·   '+mark;
+  const text='vs '+clubs[j]+'  ·  '+t.formation+' '+t.pressing+'  ·  '+mark+'  ·  '+keeperLabel(t);
   if(strip.textContent!==text){
     strip.className=colors[j];
     strip.textContent=text;
@@ -44,35 +46,76 @@ export function spotlight(index,cards){
   return i;
 }
 
-function intervalData(){
-  const cutoff=interval??frames.findLastIndex(f=>f.clock<=240);
-  const end=frames[cutoff],early=end.clock<240&&interval==null&&cutoff===frames.length-1;
-  const events=match.events.filter(e=>e.frame<=cutoff);
+export function keeperLabel(t){
+  return 'GK: '+({PROTECT_NEAR:'NEAR POST',PROTECT_FAR:'FAR POST',SWEEPER_RUSH:'SWEEPER RUSH',STAY_HOME:'STAY HOME'})[t.keeper_plan];
+}
+
+export function intervalData(){
+  const end=frames[interval];
+  const events=match.events.filter(e=>e.frame<=interval);
   const count=(j,...types)=>events.filter(e=>side(e)===j&&types.includes(e.event)).length;
   const saves=clubs.map((_,i)=>count(i,'Save','Parry'));
-  const windows=match.segments.filter(s=>s.start_frame<=cutoff);
-  const held=frames.slice(0,cutoff+1).filter(f=>f.players.some(p=>p.has));
-  const blue=held.filter(f=>f.players.slice(0,5).some(p=>p.has)).length;
-  const possession=cutoff===frames.length-1?teams.map(t=>stats[t].possession_pct):
-    [blue,held.length-blue].map(n=>+(100*n/Math.max(held.length,1)).toFixed(1));
-  return {early,score:end.score,rows:[
+  // Count last touch once per live simulation tick. Goal holds repeat the clock.
+  const live=frames.slice(0,interval+1).filter((f,i)=>f.tick!==frames[i-1]?.tick);
+  const blue=live.filter(f=>f.ball.touch<5).length;
+  const possession=[blue,live.length-blue].map(n=>+(100*n/live.length).toFixed(1));
+  return {score:end.score,rows:[
     ['Shots',...clubs.map((_,i)=>count(i,'Shot'))],
     ['On target',...clubs.map((_,i)=>count(i,'Goal')+saves[other(i)])],
-    ['Keeper saves',...saves],
-    ['AI coaching windows',...clubs.map((_,i)=>windows.filter(s=>s.coaches[i]).length)],
+    ['Keeper saves + parries',...saves],
+    ['AI coaching switches',...clubs.map((_,i)=>count(i,'Tactical Switch'))],
     ['Possession',...possession]
   ]};
+}
+const rules=[
+  ['5 v 5','CAGE ARENA FOOTBALL','M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M7 21v-4a5 5 0 0 1 10 0v4M4 7a2.5 2.5 0 1 0 .01 5A2.5 2.5 0 0 0 4 7M1 20v-2q0-3 3-3M20 7a2.5 2.5 0 1 0 .01 5A2.5 2.5 0 0 0 20 7M23 20v-2q0-3-3-3'],
+  ['FIRST TO 3','OR 8:00 LIMIT · HT SWITCH AT 04:00','M12 5a8.5 8.5 0 1 0 .01 0M9 1h6M12 1v4M19 7l2-2M12 9v5l4 2'],
+  ['NO OFFSIDE','NONSTOP ATTACKING PLAY','M5 22V3l15 4-15 5M2 2l20 20'],
+  ['NO OUT OF PLAY','BALL REBOUNDS LIVE OFF WALLS','M22 2v20M2 4l16 8L5 20M7 13l-3 7 8 1']
+];
+function ruleTiles(panel,add){
+  const grid=add(panel,'div',undefined,'ruleGrid');
+  for(const [title,sub,path] of rules){
+    const tile=add(grid,'div');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    const glyph=document.createElementNS(svg.namespaceURI,'path');
+    glyph.setAttribute('d',path);
+    svg.append(glyph);tile.append(svg);
+    add(tile,'strong',title);
+    add(tile,'small',sub);
+  }
+}
+function teamSheets(panel,add){
+  const pair=add(panel,'div',undefined,'lineups');
+  teams.forEach((team,i)=>{
+    const squad=add(pair,'div',undefined,colors[i]);
+    const title=add(squad,'div',clubs[i],'clubTitle');
+    add(title,'small',i?'6.3 ASTRA':'CARBON');
+    add(title,'b',match.segments[0].coaches[i].tactic.formation);
+    const grass=add(squad,'div',undefined,'formationPitch');
+    add(grass,'i');
+    for(const p of match.rosters[team].players){
+      const player=add(grass,'div',undefined,'shirt n'+p.jersey);
+      add(player,'b','#'+p.jersey);
+      const label=add(player,'strong',p.name);
+      add(label,'small',({PLAYMAKER:'PM',STRIKER:'ST'})[p.role]||p.role);
+    }
+  });
 }
 export function bookend(type,add,table,stamps){
   const panel=document.getElementById('bookend');
   panel.replaceChildren();
+  panel.dataset.card=type;
   panel.hidden=type==='none';
   document.body.classList.toggle('covered',!panel.hidden);
   if(panel.hidden)return;
   const ht=type==='ht'?intervalData():null,intro=type==='intro';
   const heading=add(panel,'div',undefined,'headline');
   heading.append(document.querySelector('#brand .lockup').cloneNode(true));
-  add(heading,'span',intro?'· SEASON 1':ht?'· HALF-TIME · 04:00':'· FULL TIME');
+  add(heading,'span','· '+({intro:'MATCHDAY 01',rules:'MATCH RULES',lineups:'STARTING LINEUPS',ht:'HALF-TIME · 04:00',ft:'FULL TIME'})[type]);
+  if(type==='rules')return ruleTiles(panel,add);
+  if(type==='lineups')return teamSheets(panel,add);
   const row=add(panel,'div',undefined,'matchup');
   for(const [i,club] of clubs.entries()){
     if(i)add(row,'strong',intro?'VS':(ht?.score??score).join(' – '));
@@ -81,26 +124,15 @@ export function bookend(type,add,table,stamps){
   }
   let note;
   if(intro){
-    const lineups=add(panel,'div',undefined,'lineups');
-    teams.forEach((team,i)=>{
-      const list=add(lineups,'div',undefined,colors[i]);
-      for(const p of match.rosters[team].players){
-        const player=add(list,'div');
-        add(player,'b','#'+p.jersey);
-        add(player,'strong',p.name);
-        add(player,'span',({PLAYMAKER:'PM',STRIKER:'ST'})[p.role]||p.role);
-      }
-    });
-    note='FIRST TO 3 GOALS  ·  8:00 LIMIT  ·  100% BLIND AI COACHING';
+    note='REAL 3D PHYSICS · 100% BLIND LIVE AI COACHING';
   }else if(ht){
-    if(ht.early)add(panel,'div','PREVIEW   /   MATCH ENDED AT '+stamps(match.summary.seconds)+' BEFORE HALF-TIME','ribbon');
     for(const [label,a,b] of ht.rows){
       const row=add(panel,'div',undefined,'metric'),suffix=label==='Possession'?'%':'';
       add(row,'b',a+suffix,'blue');add(row,'strong',label);add(row,'b',b+suffix,'green');
       const bar=add(row,'div');
       bar.style.setProperty('--share',(a+b?a*100/(a+b):50)+'%');
     }
-    note='ENDS SWITCHED FOR 2ND HALF'+(ht.early?'  ·  RULE PREVIEW':'');
+    note='ENDS SWITCHED FOR 2ND HALF';
   }else{
     const winner=+(score[1]>score[0]);
     add(panel,'div',score[0]===score[1]?'DRAW':clubs[winner]+' WINS '+[score[winner],score[other(winner)]].join('–'),'ribbon');

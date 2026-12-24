@@ -1,6 +1,6 @@
-import {standings,spotlight,bookend} from './broadcast.js?match=4v6';
-import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v6';
-import {viewer} from './view.js?match=4v6';
+import {standings,spotlight,bookend,keeperLabel} from './broadcast.js?match=ep1';
+import match,{frames,sample,goals,lineup,interval} from './match.js?match=ep1';
+import {viewer} from './view.js?match=ep1';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -10,6 +10,10 @@ let time=0,active=-1,playing=false,changed=true,prior=null,resume=false;
 const invalidate=()=>{changed=true;};
 const query=new URLSearchParams(location.search);
 let format='interactive',overlay='none',featured=-1;
+const pregame=['intro','rules','lineups'];
+const overlays=['none',...pregame,'ht','ft'];
+const starts={intro:0,rules:4,lineups:9};
+let flight=0,autoStart=null;
 const clean=()=>format!=='interactive';
 const vertical=()=>format==='shorts9x16';
 const view=viewer($('pitch'),invalidate);
@@ -24,7 +28,7 @@ function select(parent,i){
 }
 const cards=document.querySelectorAll('article');
 const clubs=['GEMINI','GPT'],models=['CARBON','6.3 ASTRA'];
-for(const badge of document.querySelectorAll('.verified'))set(badge,'MATCH 01 · 100% BLIND AI · SHA-256 VERIFIED');
+for(const badge of document.querySelectorAll('.verified'))set(badge,'MATCH 01 · SEASON 1 · SHA-256 VERIFIED');
 $('seek').max=last;
 const windowID=i=>'W'+String(i+1).padStart(2,'0');
 function trigger(summary){
@@ -98,7 +102,7 @@ export function coaching(seg){
   const s=match.segments[seg];
   cards.forEach((a,i)=>{
     const t=s.coaches[i].tactic,prev=match.segments[seg-1]?.coaches[i].tactic;
-    const changed=k=>k==='keeper_plan'?stance(t)!==stance(prev):t[k]!==prev?.[k];
+    const changed=k=>Object.hasOwn(s.coaches[i].changed_fields,k);
     a.replaceChildren();
     const track=formation(a,t,i?-1:1);
     const head=add(a,'div',undefined,'coachHead');
@@ -110,12 +114,15 @@ export function coaching(seg){
     const tags=add(a,'div',undefined,'tags');
     const labels={formation:t.formation,pressing:t.pressing+' PRESS'};
     for(const key of Object.keys(icons)){
-      if(key==='keeper_plan'&&!t.keeper_plan&&!changed(key))continue;
       const target=match.rosters[teams[1-i]].players.find(p=>p.jersey===t.mark_target);
       const label=key==='mark_target'?(target?'MARK #'+target.jersey+' '+target.name:'ZONAL'):
-        key==='keeper_plan'?'GK: '+words(stance(t)):words(t[key]);
+        key==='keeper_plan'?keeperLabel(t):words(t[key]);
       labels[key]=label;
       const pill=add(tags,'span',undefined,changed(key)?'changed':'held');
+      if(key==='keeper_plan'){
+        pill.classList.add('gk');
+        pill.classList.toggle('lit',stance(t)!=='STAY_HOME'||changed(key));
+      }
       pill.title=words(key).toUpperCase();
       const icon=svgNode(pill,'svg',{viewBox:'0 0 24 24','aria-hidden':'true'});
       svgNode(icon,'path',{d:icons[key]});
@@ -124,13 +131,14 @@ export function coaching(seg){
     const exec=add(a,'div',undefined,'execution');
     add(exec,'strong','LIVE:');
     const code=add(add(exec,'code'),'span');
-    // Prioritize a new shape and the most consequential accompanying order.
+    // A keeper change always leads the switch graphic.
     const keys=['formation','keeper_plan','pressing','ball_intent','attack_style'].filter(changed);
     const alert=keys.length&&prev?add(a,'div',undefined,'switch'):null;
     if(alert){
       const line=add(alert,'div');
-      add(line,'strong',clean()?'AI TACTIC SWITCH':clubs[i]+' SWITCH → ');
-      if(!vertical())add(line,'b',(clean()?'  ·  ':'')+keys.slice(0,keys.includes('formation')?2:1).map(k=>labels[k]).join(' · '));
+      const keeper=keys.includes('keeper_plan');
+      add(line,'strong',clean()?'AI TACTIC SWITCH':clubs[i]+' SWITCH');
+      if(!vertical()||keeper)add(line,'b',' · '+(keeper?labels.keeper_plan:labels[keys[0]]));
     }
     displays[i]={track,code,alert};
     fitCard(a);
@@ -210,7 +218,7 @@ export function updateCards(f,tick=toAir(match.segments[f.seg].start_frame)){
 }
 function hud({live:f,scene,replay,angle,halfTime,clock}){
   const i=Math.floor(time),final=time===last,e=f.last,goal=e?.event==='Goal';
-  set($('score'),f.score.join(' – '));set($('clock'),stamps(clock));$('interval').hidden=!halfTime;
+  set($('score'),f.score.join(' – '));set($('clock'),stamps(f.clock));$('interval').hidden=!halfTime;
   $('clock').classList.toggle('air',director);
   set($('rule'),final?'FT':breakFrame>=0?(halfTime?'HT':f.half===2?'2H':'1H'):f.score.every(n=>n===2)?'NEXT GOAL':'5v5');
   set($('frame'),'F '+String(i).padStart(4,'0'));
@@ -243,7 +251,11 @@ function draw(){
   changed=false;
   const b=broadcast(time);
   hud(b);
-  view.draw(sample(b.scene),b.scene,b.replay,b.angle,vertical());
+  if(pregame.includes(overlay))view.draw(frames[0],0,null,0,vertical(),flight);
+  else if(overlay==='ht'||overlay==='ft'){
+    const at=overlay==='ht'?interval:last;
+    view.draw(frames[at],at,null,0,vertical());
+  }else view.draw(sample(b.scene),b.scene,b.replay,b.angle,vertical());
   $('loading').hidden=true;
   return {frame:time,scene:b.scene,clock:b.clock,replay:!!b.replay,angle:b.angle};
 }
@@ -259,6 +271,20 @@ function seek(index){
   time=Math.max(0,Math.min(last,index));play(false);
 }
 function animate(now){
+  if(autoStart!==null){
+    const seconds=Math.max(0,(now-autoStart)/1000);
+    if(query.get('prematch')!=='1'){
+      const end=({intro:4,rules:9,lineups:14})[overlay];
+      flight=Math.min(end,starts[overlay]+seconds)/14;
+      if(flight>=end/14)autoStart=null;
+      invalidate();
+    }else if(seconds>=14){autoStart=null;setOverlay('none');play(true);}
+    else{
+      const next=seconds<4?'intro':seconds<9?'rules':'lineups';
+      if(next!==overlay)showCard(next);
+      flight=seconds/14;invalidate();
+    }
+  }
   if(playing&&prior!==null){
     const dt=(now-prior)*.001*match.hz*Number($('speed').value);
     const old=time;
@@ -278,7 +304,14 @@ for(const s of match.segments){
   const tick=add($('markers'),'i');
   tick.style.left=(s.start_frame*100/last)+'%';
 }
-for(const e of goals){
+for(const e of [...goals,{frame:interval}].sort((a,b)=>a.frame-b.frame)){
+  if(e.frame===interval){
+    const ht=add($('markers'),'button','HT','half');
+    ht.style.left=(interval*100/last)+'%';
+    ht.title='04:00 · Half-time · Ends switched';
+    ht.onclick=()=>seek(interval);
+    continue;
+  }
   const frame=e.frame,score=frames[frame].score.join('–');
   const b=add($('markers'),'button',score,'goal '+(e.team===teams[1]?'green':'blue'));
   b.style.left=(frame*100/last)+'%';
@@ -458,7 +491,7 @@ $('sound').onclick=()=>toggle(!enabled);
 
 function renderAt(f){
   if(!Number.isFinite(f))throw Error('Expected a finite frame');
-  seek(f);document.body.classList.add('recording');return draw();
+  autoStart=null;seek(f);document.body.classList.add('recording');return draw();
 }
 function setMode(next){
   if(!['interactive','youtube16x9','shorts9x16'].includes(next))throw Error('Unknown mode');
@@ -476,14 +509,14 @@ function setMode(next){
     if($('brain').open)$('brain').close();
     $('speed').value='1';
     setDirector(true);
-  }else setOverlay('none');
+  }else{autoStart=null;showCard('none');}
   active=featured=-1;
   cards.forEach(c=>c.hidden=false);
   view.resize();
   return draw();
 }
-function setOverlay(next){
-  if(!['none','intro','ht','ft'].includes(next))throw Error('Unknown overlay');
+function showCard(next){
+  if(!overlays.includes(next))throw Error('Unknown overlay');
   overlay=next;
   bookend(next,add,table,stamps);
   // The stadium changes aspect while the card covers the dock.
@@ -491,14 +524,32 @@ function setOverlay(next){
   view.resize();
   invalidate();
 }
+function setOverlay(next){
+  autoStart=null;
+  if(overlay!==next)showCard(next);
+  return draw();
+}
+function setFlyoverProgress(t){
+  if(!Number.isFinite(t))throw Error('Expected finite flyover progress');
+  autoStart=null;
+  flight=Math.max(0,Math.min(1,t));
+  return draw();
+}
 function setCaption(text){
   set($('caption'),String(text??'').trim());
   $('caption').hidden=!$('caption').textContent;
 }
 window.__ARENA_RECORD__={
-  setMode,setOverlay,setCaption,
-  getState(){return {mode:format,overlay,caption:$('caption').textContent,playing,director,frame:time,angle:broadcast(time).angle};},
-  pause(){play(false);},seekFrame:renderAt,renderAt,
+  setMode,setOverlay,setCaption,setFlyoverProgress,
+  seekTimelineTick(t){return renderAt(fromAir(t));},
+  getTimelineLength(){return toAir(last)+1;},
+  getGoalWindows(){return goals.map(g=>{
+    const tick=toAir(g.frame);
+    return {frame:g.frame,tick,goalX:g.x,scorer:g.name,assister:g.assister??null,
+      behindStart:tick+hold,closeStart:tick+hold+angleTicks,endExclusive:tick+hold+inset};
+  });},
+  getState(){return {mode:format,overlay,caption:$('caption').textContent,playing,director,frame:time,tick:toAir(time),flyoverProgress:flight,half:frames[Math.floor(time)].half,secondHalfFrame:interval,scene:broadcast(time).scene,angle:broadcast(time).angle};},
+  pause(){autoStart=null;play(false);},seekFrame:renderAt,renderAt,
   renderTick(t){return renderAt(fromAir(t));},
   get totalTicks(){return toAir(last)+1;},
   setCamera(name){
@@ -514,5 +565,12 @@ if(['1','youtube','16x9'].includes(requested))setMode('youtube16x9');
 else if(['shorts','9x16'].includes(requested))setMode('shorts9x16');
 else camera(0,true);
 setCaption(query.get('caption'));
-if(['intro','ht','ft'].includes(query.get('overlay')))setOverlay(query.get('overlay'));
-play(true);requestAnimationFrame(animate);
+const initial=query.get('overlay');
+if(query.get('prematch')==='1'){
+  setOverlay('intro');autoStart=performance.now();
+}else if(initial&&initial!=='none'&&overlays.includes(initial)){
+  flight=(starts[initial]??0)/14;
+  setOverlay(initial);
+  if(pregame.includes(initial))autoStart=performance.now();
+}else play(true);
+requestAnimationFrame(animate);

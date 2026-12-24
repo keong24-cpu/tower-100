@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {paint,halo} from './stadium.js?match=4v6';
-import match,{frames,lineup} from './match.js?match=4v6';
+import {paint,halo} from './stadium.js?match=ep1';
+import match,{frames,lineup} from './match.js?match=ep1';
 
 const pi=Math.PI, tau=2*pi;
 const palette=k=>match.summary.teams.map(t=>parseInt(match.rosters[t][k].slice(1),16));

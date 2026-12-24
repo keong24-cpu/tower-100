@@ -377,3 +377,27 @@ article.green{--accent:#39ffbd;--jersey:#00644d}
 @media(max-width:1630px){
   article:not(:has(.switch:not([hidden]))) .order{grid-row:2/4}
 }
+
+#markers .half{--team:var(--lime);color:var(--lime)}
+.tags .gk.lit{border-color:var(--team);box-shadow:0 0 12px color-mix(in srgb,var(--kit) 65%,transparent)}
+.tags .gk.lit.held{color:var(--team)}
+/* Pack the three late stops leftwards, keeping each stem at its real frame. */
+@media(max-width:1050px){
+  #markers button.goal:last-of-type{transform:translateX(-96%)}
+  #markers button.goal:last-of-type:after{left:96%}
+  #markers button.goal:nth-last-of-type(2){transform:translateX(calc(-96% - max(0px, 36px - 6.47vw)))}
+  #markers button.goal:nth-last-of-type(2):after{left:calc(96% + max(0px, 36px - 6.47vw))}
+  #markers button.half{transform:translateX(calc(-100% - max(0px, 68px - 10.3vw)))}
+  #markers button.half:after{left:calc(100% + max(0px, 68px - 10.3vw))}
+}
+@media(max-width:790px){
+  body:not(.broadcast) .tags .gk{flex:1.35}
+  body:not(.broadcast) .tags span{line-height:1.05}
+}
+
+article,.execution{min-width:0}
+@media(max-width:790px){
+  body:not(.broadcast) .order{font-size:16px}
+  body:not(.broadcast) .tags span{min-height:34px}
+}
+.execution strong{white-space:nowrap;flex:none}
