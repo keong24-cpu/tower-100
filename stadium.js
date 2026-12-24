@@ -1,7 +1,8 @@
 import * as T from 'three';
 
 const white = 0xe7f2fc, pi = Math.PI;
-let seed = 1214;
+import match from './match.js?match=4';
+let seed = 7401;
 function random() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return seed / 4294967296;
@@ -42,8 +43,8 @@ function grass(c,w,h) {
   arc(0,0,3); arc(0,0,.13,0,2*pi,true);
   for(const side of [-1,1]){
     c.save(); c.scale(side,1);
-    c.strokeRect(14,-5.5,6,11); c.strokeRect(17.65,-3.35,2.35,6.7);
-    arc(15.5,0,.11,0,2*pi,true); arc(15.5,0,2.75,pi-.99,pi+.99);
+    c.strokeRect(14,-11/2,6,11); c.strokeRect(17.65,-3.35,2.35,6.7);
+    arc(31/2,0,.11,0,2*pi,true); arc(31/2,0,2.75,pi-.99,pi+.99);
     arc(20,-11,.68,pi/2,pi); arc(20,11,.68,pi,1.5*pi);
     c.restore();
   }
@@ -51,7 +52,7 @@ function grass(c,w,h) {
 
 function audience(c,w,h) {
   c.fillStyle='#0b1728'; c.fillRect(0,0,w,h);
-  const jerseys=['#23334c','#134544','#273650','#42546d','#843e34','#6c7482','#1d3850','#1f263a','#3f4b5e'];
+  const jerseys=['#23334c','#134544','#273650','#42546d','#3158a2','#6c7482','#1d3850','#1f263a','#3f4b5e'];
   for(let y=1;y<22;y++) {
     const row=y*23;
     c.fillStyle='#0b101a'; c.fillRect(0,row+15,w,6);
@@ -69,17 +70,14 @@ function audience(c,w,h) {
   const g=c.createLinearGradient(0,0,0,h);
   g.addColorStop(0,'#06101ee6');g.addColorStop(1,'#101d3540'); c.fillStyle=g;c.fillRect(0,0,w,h);
 }
-function led(c,w,h) {
-  c.fillStyle='#081423'; c.fillRect(0,0,w,h);
-  c.fillStyle='#b7f949'; c.fillRect(0,0,w,3);
-  for(let x=0;x<w;x+=512){
-    c.save(); c.translate(x+40,0); c.transform(1,0,-.2,1,0,0);
-    c.fillStyle='#dbff62';
-    for(let i=0;i<3;i++) c.fillRect(32+22*i,27,13,72);
-    c.fillStyle='#f2f8ff'; c.font='1000 71px Arial'; c.fillText('AI ARENA',119,89);
-    c.restore();
-  }
-  c.fillStyle='#14264750';for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);
+function led(c,w,h,event){
+  const club=event&&match.rosters[event.team];
+  c.fillStyle=club?.primary||'#081423'; c.fillRect(0,0,w,h);
+  c.fillStyle=club?.accent||'#b7f949';c.fillRect(0,0,w,4);
+  const text=event?event.event.toUpperCase()+'!!  #'+event.num+' '+event.name:'AI ARENA   ·   SEASON 1   ·   GEMINI PRO vs GPT-5';
+  c.fillStyle='white';c.font='italic 900 '+(event?90:74)+'px Arial';c.textAlign='center';
+  c.shadowColor='#081525';c.shadowBlur=8;c.fillText(text,w/2,92,w-92);c.shadowBlur=0;
+  c.fillStyle='#14264736';for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);
 }
 function lamps(c,w,h) {
   c.fillStyle='#253b57';c.fillRect(0,0,w,h);
@@ -115,11 +113,12 @@ function goal(scene,side) {
   const line=(...v)=>coords.push(...v);
   for(let i=0;i<=32;i++){
     const x=i/32*4.4-2.2;
-    line(x,0,1.56,x,2.2,1.06,x,2.2,1.06,x,2.2,0);
+    line(x,2.2,1.06,x,2.2,0);
+    for(let j=0;j<16;j++)line(x,j*.1375,1.56-.5*j/16,x,(j+1)*.1375,1.56-.5*(j+1)/16);
   }
   for(let i=0;i<=16;i++){
     const y=2.2*i/16,z=1.56-.5*i/16;
-    line(-2.2,y,z,2.2,y,z);
+    for(let j=0;j<32;j++)line(-2.2+j*.1375,y,z,-2.2+(j+1)*.1375,y,z);
     for(const x of [-2.2,2.2])line(x,y,z,x,y,0);
   }
   for(let i=0;i<9;i++){
@@ -131,7 +130,24 @@ function goal(scene,side) {
   geom.setAttribute('position',new T.Float32BufferAttribute(coords,3));
   const net=new T.LineBasicMaterial({color:0xcbe7ff,transparent:true,opacity:.52,depthWrite:false});
   g.add(new T.LineSegments(geom,net));
-  return net;
+  const pos=geom.attributes.position;
+  let active=false;
+  return (camera,e,age)=>{
+    const hit=e?.event==='Goal'&&Math.sign(e.x)===side&&age>=1&&age<64;
+    net.opacity=camera.position.x*side>20?(hit?.31:.125):.56;
+    if(!hit&&!active)return;
+    active=hit;
+    const t=(age-1)/30;
+    for(let j=0;j<pos.count;j++){
+      const x=coords[3*j],y=coords[3*j+1],z=coords[3*j+2];
+      const r=hit?Math.hypot(x-e.y*side,y-e.z):0;
+      const a=t-r*.14;
+      const edge=Math.min(1,(2.2-Math.abs(x))*3,y*4,(2.2-y)*4);
+      const wave=hit&&a>0&&z>=1.05?edge*.71*Math.sin(15*a)*Math.exp(-3.7*a-1.16*r):0;
+      pos.setZ(j,z+wave);
+    }
+    pos.needsUpdate=true;
+  };
 }
 
 export function stadium(scene){
@@ -148,7 +164,21 @@ export function stadium(scene){
   const flood=mapped(lamps,504,96);
   const crowd=mapped(audience,2048,512,2);
   const ad=mapped(led,2048,128,2);
-  const banks=[];
+  const banks=[],stands=[];
+  const crowdGrid=new T.PlaneGeometry(1,1,96,8);
+  let lastAd=null;
+  const beam=paint(128,256,(c,w,h)=>{
+    const grad=c.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'#cee7ff6b');grad.addColorStop(1,'#8dcaff00');c.fillStyle=grad;c.fillRect(0,0,w,h);
+  });
+  for(const x of [-22,22])for(const z of [-13,13]){
+    const tower=new T.Group();scene.add(tower);tower.position.set(x,0,z);tower.lookAt(0,0,0);
+    shape(tower,box,dark,0,6,0,.29,12,.29);
+    shape(tower,plane,flood,0,12,0,4,1.5).rotation.x=.7;
+    const cone=shape(tower,new T.CylinderGeometry(.95,5,18,40,1,true),basic(0xb4d9ff,
+      {map:beam,transparent:true,opacity:.29,blending:T.AdditiveBlending,depthWrite:false}),0,6.6,7.2);
+    cone.rotation.x=-.927;
+  }
   for(let j=0;j<4;j++){
     const bank=new T.Group();scene.add(bank);
     const end=j%2===1,span=end?26:44, setback=end?22.8:13;
@@ -159,25 +189,19 @@ export function stadium(scene){
     shape(bank,box,dark,0,.43,-.11,span,.92,.20);
     shape(bank,box,dark,0,1.02,-2.4,span+4,2.04,1.4);
     for(let tier=0;tier<2;tier++){
-      const y=4.76+tier*6.35,z=-6.5-9*tier;
-      const stand=shape(bank,plane,crowd,0,y,z,span+17+tier*19,9.7);
-      stand.rotation.x=-.97;
+      const y=4.76+tier*635/100,z=-6.5-9*tier;
+      const stand=shape(bank,crowdGrid,crowd,0,y,z,span+17+tier*19,9.7);
+      stand.rotation.x=-.97;stands.push(stand);
       shape(bank,box,dark,0,y+2.86,z-4.35,span+25+tier*18,.91,.4);
       shape(bank,box,strip,0,y+2.62,z-4.12,span+25+tier*18,.06,.05);
     }
     shape(bank,box,dark,0,15,-18,span+39,.52,6);
     for(let i=-2;i<=2;i++){
       const x=i*span*.32;
-      shape(bank,plane,flood,x,10,-11.5,6.25,1.15).rotation.x=.5;
+      shape(bank,plane,flood,x,10,-11.5,25/4,1.15).rotation.x=.5;
       const light=new T.Sprite(new T.SpriteMaterial({map:glow,blending:T.AdditiveBlending,opacity:.55,color:0x9bcfff,depthWrite:false}));
       light.position.set(x,10,-11.2);light.scale.set(15,6,1);bank.add(light);
-      const beam=paint(64,128,(c,w,h)=>{
-        const grad=c.createLinearGradient(0,0,0,h);
-        grad.addColorStop(0,'#a4ceff4d');grad.addColorStop(1,'#8dcaff00');c.fillStyle=grad;c.fillRect(0,0,w,h);
-      });
-      const cone=shape(bank,new T.CylinderGeometry(1,4.8,18,16,1,true),basic(0xabcfff,
-        {map:beam,transparent:true,opacity:.18,blending:T.AdditiveBlending,depthWrite:false}),x,5,-4.1);
-      cone.rotation.x=-.98;
+
     }
     banks.push(bank);
   }
@@ -185,11 +209,29 @@ export function stadium(scene){
     shape(scene,box,basic(white),x,.57,z,.038,1.14,.038);
     shape(scene,plane,f,x+.17,1.06,z,.34,.23).material.side=T.DoubleSide;
   }
-  return camera=>{
+  return (camera,frame,time)=>{
+    const e=frame.last,age=time-(e?.frame??-500),goal=e?.event==='Goal';
+    const event=age<(goal?76:39)?e:null;
+    if(lastAd!==event){
+      const c=ad.map.image;led(c.getContext('2d'),c.width,c.height,event);
+      ad.map.repeat.x=event?4:2;ad.map.needsUpdate=true;lastAd=event;
+    }
+    ad.map.offset.x=time*(event?.003:.00093);
+    ad.color.setScalar(event?.9+.48*Math.sin(age*.49)**2:1);
+    const grid=crowdGrid.attributes.position;
+    if((event&&goal)||crowdGrid.userData.active){
+      crowdGrid.userData.active=!!(event&&goal);
+      for(let n=0;n<grid.count;n++){
+        const x=grid.getX(n),v=Math.floor(n/97)/8;
+        const lift=event&&goal?.063*Math.sin(pi*v)*Math.max(0,Math.cos(x*24-age*.23+v*3))**2:0;
+        grid.setY(n,.5-v+lift);
+      }
+      grid.needsUpdate=true;
+    }
     for(let i=0;i<4;i++){
       const local=banks[i].worldToLocal(camera.position.clone());
       banks[i].visible=local.z>-.1||local.y>18;
     }
-    for(let i=0;i<2;i++)nets[i].opacity=camera.position.x*(i?1:-1)>20?.13:.57;
+    for(const net of nets)net(camera,e,age);
   };
 }

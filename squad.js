@@ -1,8 +1,10 @@
 import * as T from 'three';
-import {paint,halo} from './stadium.js';
+import {paint,halo} from './stadium.js?match=4';
+import match,{frames,lineup} from './match.js?match=4';
 
 const pi=Math.PI, tau=2*pi;
-const teams=[0xd97757,0x10a37f], accent=[0xff9563,0x39ffbd], dark=[0x462236,0x102741];
+const palette=k=>match.summary.teams.map(t=>parseInt(match.rosters[t][k].slice(1),16));
+const teams=palette('primary'),accent=palette('accent'),dark=palette('dark');
 const ivory=0xf9fcf8, black=0x091320;
 const skin=[0x955231,0xd39461,0x673925,0xe4b789,0xaf663f];
 const hair=[0x170f0a,0x382117,0x0e1017,0x56331d,0x21120d];
@@ -24,12 +26,86 @@ function mesh(parent,geometry,material,x,y,z,w=1,h=1,d=1){
   return object;
 }
 
-function shirt(n){
-  return new T.MeshBasicMaterial({map:paint(128,128,c=>{
-    c.textAlign='center'; c.font='1000 120px Arial'; c.lineWidth=7;
-    c.strokeStyle='#152431a3';c.strokeText(n,64,110);
-    c.fillStyle='#fff';c.fillText(n,64,110);
-  }),alphaTest:.3});
+function shirt({name,jersey}){
+  return new T.MeshBasicMaterial({map:paint(384,384,c=>{
+    c.textAlign='center';c.strokeStyle='#08172c';c.fillStyle='#fff';
+    for(const [txt,size,y] of [[name,65,65],[jersey,308,354]]){
+      c.font='900 '+size+'px Arial';c.lineWidth=size*.056;
+      c.strokeText(txt,192,y,370);c.fillText(txt,192,y,370);
+    }
+  }),alphaTest:.26});
+}
+
+// Cache contacts by displacement, independent of render order, FPS or seeks.
+// Each step spans one stance and the other leg's swing. Shorten only long
+// running steps to fit the rig. Extra turn travel drives small pivot steps.
+function contacts(i){
+  let phase=0,prev,steps;
+  for(const [n,f] of frames.entries()){
+    const p=f.players[i],cut=f.play!==frames[n-1]?.play;
+    if(cut){phase=0;steps=new Map();prev=p;}
+    const delta=p.yaw-prev.yaw;
+    const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+    const stride=Math.max(0,p.stride-prev.stride);
+    phase+=Math.max(stride*(1+Math.min(.35,p.speed*.06)),p.speed<.8?Math.abs(turn)*1.65:0);
+    p.phase=phase;p.turn=turn;p.steps=steps;
+    const k=Math.floor(phase);
+    let step=steps.get(k);
+    if(!step){
+      const v=Math.hypot(p.vx,p.vy)||1;
+      const lead=(.275+.45*T.MathUtils.clamp((p.speed-.6)/5.4,0,1))*(.5-phase+k)*2/1.35;
+      step={x:p.x+lead*p.vx/v,z:-p.y-lead*p.vy/v,yaw:p.yaw,start:p,end:p};
+      steps.set(k,step);
+    }
+    step.end=p;
+    prev=p;
+    // Continue the keeper's momentum after a goal when the engine
+    // immediately clears its dive flag for the dead-ball interval.
+    if(p.dive&&f.last?.frame===n&&f.last.event==='Goal'){
+      for(let d=1;d<=20;d++){
+        const q=frames[n+d].players[i];
+        q.recovery={dir:p.dir,amount:Math.min(1,p.dive*4+d*.16)*Math.min(1,(21-d)/10)};
+      }
+    }
+    if(p.kick===1){
+      for(let d=-6;d<=10;d++){
+        const q=frames[n+d];
+        if(q?.play===f.play){q.players[i].strike=d;q.players[i].kicker=p.foot;}
+      }
+    }
+  }
+  // Reconcile predicted landings against the observed path through cuts.
+  const seen=new Set();
+  for(const f of frames){
+    const steps=f.players[i].steps;
+    if(seen.has(steps))continue;
+    seen.add(steps);
+    for(const step of steps.values()){
+      const {start:a,end:b}=step;
+      step.x=.22*step.x+.39*(a.x+b.x);step.z=.22*step.z-.39*(a.y+b.y);
+      step.yaw+=.5*Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
+    }
+  }
+}
+lineup.forEach((_,i)=>contacts(i));
+
+const down=new T.Vector3(0,-1,0),aim=new T.Vector3(),reach=new T.Quaternion();
+const hipPoint=new T.Vector3(),knee=new T.Vector3(),axis=new T.Vector3(),pole=new T.Vector3();
+const L=.475;
+function solve({socket,leg,shin,boot,target,pitch,yaw},p){
+  socket.getWorldPosition(hipPoint);
+  axis.subVectors(target,hipPoint);
+  const d=axis.length();axis.normalize();
+  pole.set(Math.cos(p.yaw),0,-Math.sin(p.yaw));
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  knee.copy(hipPoint).addScaledVector(axis,d/2).addScaledVector(pole,Math.sqrt(Math.max(0,L*L-d*d/4)));
+  for(const [bone,a,b] of [[leg,hipPoint,knee],[shin,knee,target]]){
+    bone.position.copy(a);
+    bone.quaternion.setFromUnitVectors(down,aim.subVectors(b,a).normalize());
+    bone.scale.y=a.distanceTo(b)/.394;
+  }
+  boot.position.copy(target);
+  boot.rotation.set(pitch,pi/2+yaw,0,'YXZ');
 }
 
 // Reuse one draw per shape for all ten skeletons, including kit details.
@@ -52,11 +128,11 @@ export function players(scene){
   const block=batch(new T.BoxGeometry(),130);
   const ring=batch(new T.RingGeometry(.405,.445,48),10,unlit);
   const shade=batch(disc,30,shadow);
-  const numbers=Array.from({length:5},(_,i)=>shirt(i+1));
+  const numbers=lineup.map(shirt);
   const models=[];
   for(let i=0;i<10;i++){
     const team=i<5?0:1,n=i%5, keeper=n===0;
-    const kit=keeper?dark[team]:teams[team],trim=keeper?teams[team]:ivory;
+    const kit=keeper?[0xffb01d,0xe64174][team]:teams[team],trim=keeper?teams[team]:ivory;
     const shadeIndex=(n+team*2)%5,flesh=skin[shadeIndex];
     const base=new T.Group();scene.add(base);
     const circle=ring(base,accent[team],0,.016,0,1,1,1);
@@ -78,7 +154,7 @@ export function players(scene){
     round(head,flesh,0,-.018,.149,.059,.071,.056);
     round(root,dark[team],0,.01,0,.47,.238,.312);
     block(body,trim,.12,.415,.135,.067,.078,.018).rotation.y=.36;
-    const label=mesh(body,disc,numbers[n],0,.334,-.168,.265,.315);
+    const label=mesh(body,disc,numbers[i],0,.327,-.166,.387,.406);
     label.rotation.y=pi;
     const limbs=[];
     for(const s of [-1,1]){
@@ -92,52 +168,76 @@ export function players(scene){
       const elbow=part(arm,0,-.325,0);
       tube(elbow,keeper?kit:flesh,0,-.125,0,.11,.27,.115);
       round(elbow,keeper?0xe1ff88:flesh,0,-.302,0,keeper?.164:.11,.164,.127);
-      const leg=part(root,.115*s,-.01,0);
+      const socket=part(root,.115*s,-.01,0),leg=part(scene,0,0,0);
       tube(leg,dark[team],0,-.088,0,.23,.25,.262);
       tube(leg,trim,0,-.21,0,.221,.027,.247);
       tube(leg,flesh,0,-.30,0,.158,.178,.18);
-      const shin=part(leg,0,-.394,0);
+      const shin=part(scene,0,0,0),boot=part(scene,0,0,0);
       round(shin,flesh,0,0,0,.152,.14,.15);
       tube(shin,kit,0,-.196,0,.138,.34,.149);
       tube(shin,ivory,0,-.075,0,.145,.037,.154);
-      round(shin,black,0,-.372,.066,.174,.15,.315);
-      block(shin,i%3===2?0xd6ff59:ivory,0,-.416,.069,.143,.038,.236);
-      limbs.push({s,arm,elbow,leg,shin});
+      round(boot,black,0,-.011,.056,.174,.132,.315);
+      const sole=block(boot,i%3===2?0xd6ff59:ivory,0,-.055,.061,.149,.033,.263);
+      limbs.push({s,arm,elbow,leg,shin,socket,boot,sole,target:new T.Vector3()});
     }
-    const pieces=[];base.traverse(node=>{if(node.userData.batch)pieces.push(node);});
+    const pieces=[]; for(const o of [base,...limbs.flatMap(l=>[l.leg,l.shin,l.boot])])o.traverse(node=>{if(node.userData.batch)pieces.push(node);});
     models.push({base,root,body,limbs,pieces,circle});
   }
 
-  const down=new T.Vector3(0,-1,0),aim=new T.Vector3(),reach=new T.Quaternion();
-  return (frame,time)=>{
+  function pose(frame,time){
     for(const [i,m] of models.entries()){
       const {root,base,body,limbs}=m,p=frame.players[i];
       base.position.set(p.x,0,-p.y);
-      m.circle.scale.setScalar(p.has?1.24:1);
-      const sprint=Math.min(1,p.speed/6.5),phase=tau*p.stride;
+      m.circle.scale.setScalar(p.has?1.38:.001);
+      const speed=Math.min(1,p.speed/7),k=Math.floor(p.phase),u=p.phase-k;
+      const step=p.steps.get(k),sprint=speed,phase=pi*p.phase;
       const celebrating=p.state==='celebrate',tackling=p.state==='tackle';
-      const dive=p.state.startsWith('dive')? Math.sin(Math.min(1,p.dive)*pi*.71):0;
-      const rise=celebrating?Math.abs(Math.sin(time*6+i))*.24:0;
-      const hip=.861+rise+.053*sprint*Math.abs(Math.cos(phase))-(tackling?.15:0)+dive*Math.min(.085,(p.targetZ-1.35)*.47);
-      root.position.y=hip;
-      root.rotation.order='YXZ';
-      root.rotation.y=pi/2-p.yaw;
+      const dive=p.recovery?.amount??(p.state.startsWith('dive')?Math.min(1,p.dive*4,(1.08-p.dive)*4):0);
+      const dir=p.recovery?.dir??p.dir;
+      const rise=celebrating?Math.abs(Math.sin(time*6+i))*.19:0;
+      let hip=.87+rise+.044*speed*Math.sin(pi*u)-(tackling?.13:0);
+      root.rotation.set(0,pi/2+p.yaw,-dir*dive*1.27,'YXZ');
       if(dive)root.rotation.y=i===0?pi/2:-pi/2;
-      root.rotation.z=-p.dir*dive*(p.targetZ>1.1?1.09:1.48);
-      body.rotation.x=.07+.28*sprint+(tackling?.38:0)+.19*p.kick;
-      body.rotation.y=.16*Math.cos(phase)*sprint;
-      for(const {s,arm,leg,elbow,shin} of limbs){
+      body.rotation.set(.055+.26*speed+(tackling?.38:0)+.19*p.kick,.15*Math.cos(phase)*speed,
+        T.MathUtils.clamp(-p.turn*speed*1.5,-.25,.25));
+      for(const l of limbs){
+        const {s,arm,elbow,target}=l;
+        const stance=(k%2?-1:1)===s;
         const swing=s*Math.sin(phase)*sprint;
-        const strike=s===p.foot?Math.sin(pi*Math.pow(p.kick,1.5)):0;
-        leg.rotation.x=-.12-.74*swing-1.03*strike-(tackling&&s===p.foot?.88:0);
-        leg.rotation.z=s*(.092+.29*dive);
-        shin.rotation.x=.17+.96*Math.max(0,-s*Math.cos(phase))*sprint+.14*dive;
-        arm.rotation.set(.21+.68*swing+strike*.47,0,0);
-        arm.rotation.z=s*(.18+.19*sprint+.63*strike+(celebrating?2.31:0)+dive*2.25);
+        const a=stance?step:p.steps.get(k-1)||step,b=stance?step:p.steps.get(k+1)||step;
+        const t=u*u*(3-2*u),arc=stance?0:Math.sin(pi*u);
+        const offset=-.134*s;
+        const x=c=>c.x+offset*Math.sin(c.yaw),z=c=>c.z+offset*Math.cos(c.yaw);
+        const turn=b.yaw-a.yaw;
+        l.yaw=a.yaw+t*Math.atan2(Math.sin(turn),Math.cos(turn));
+        l.pitch=arc*(.36-.58*u);
+        const lift=p.speed<.8?Math.min(.14,.17*p.speed+.6*Math.abs(p.turn)):.14+.14*speed;
+        if(lift<.01)l.pitch=0;
+        target.set(x(a)+(x(b)-x(a))*t,.09+lift*arc+rise,z(a)+(z(b)-z(a))*t);
+        let strike=0;
+        const d=p.strike;
+        if(s===p.kicker&&d!==undefined){
+          const w=Math.sin(pi*(d+6)/16);
+          strike=w*T.MathUtils.clamp((d+3)/4,-1,1);
+          target.x+=w*(p.x+offset*Math.sin(p.yaw)-target.x)+.64*strike*Math.cos(p.yaw);
+          target.z+=w*(-p.y+offset*Math.cos(p.yaw)-target.z)-.64*strike*Math.sin(p.yaw);
+          target.y+=w*(d>0?.32:.12);l.pitch=-.34*strike;
+        }
+        if(dive){
+          target.set(p.x+(i===0?-.32:.32)*dive,.1+.37*dive+(s+1)*.09,
+            -p.y+s*.19+(i===0?1:-1)*dir*dive*.62);
+        }else{
+          const r2=(target.x-p.x+.115*s*Math.sin(p.yaw))**2+(target.z+p.y+.115*s*Math.cos(p.yaw))**2;
+          hip=Math.min(hip,target.y+.01+Math.sqrt(Math.max(.31,4*L*L-r2)));
+        }
+        l.plant=stance&&!dive&&!celebrating&&s!==p.kicker?step:null;
+        arm.rotation.set(.21-.68*swing+strike*.47,0,0);
+        arm.rotation.z=s*(.18+.19*sprint+.63*Math.abs(strike)+(celebrating?2.31:0)+dive*2.25);
         elbow.rotation.x=-.39-.84*sprint-.34*p.kick;
+        root.position.y=dive?hip-dive*Math.max(.12,.63-p.targetZ*.3):hip;
         if(dive){
           // Convert the engine's predicted contact point into shoulder space.
-          const blend=Math.min(1,p.dive*3.2);
+          const blend=dive;
           aim.set(p.x+(i===0?.39:-.39),p.targetZ+.065*s,-p.targetY+.07*s);
           body.worldToLocal(aim).sub(arm.position).normalize();
           arm.quaternion.slerp(reach.setFromUnitVectors(down,aim),blend);
@@ -145,10 +245,33 @@ export function players(scene){
         }
       }
       base.updateMatrixWorld(true);
+      for(const l of limbs){
+        solve(l,p);
+        for(const o of [l.leg,l.shin,l.boot])o.updateMatrixWorld(true);
+      }
       for(const node of m.pieces)node.userData.batch.setMatrixAt(node.userData.index,node.matrixWorld);
     }
     for(const group of batches)group.instanceMatrix.needsUpdate=true;
+  }
+  // Read back the actual boot sole instance matrices consumed by WebGL.
+  pose.measure=()=>{
+    const samples=[],height=[],matrix=new T.Matrix4(),pt=new T.Vector3();
+    frames.forEach((frame,n)=>{
+      pose(frame,n/30);
+      for(const m of models)for(const l of m.limbs){
+        const {batch,index}=l.sole.userData;
+        batch.getMatrixAt(index,matrix);pt.setFromMatrixPosition(matrix);
+        if(l.plant&&l.plant===l.lastPlant){
+          samples.push(pt.distanceTo(l.previous)*30);height.push(Math.abs(pt.y-.035));
+        }
+        l.previous=pt.clone();l.lastPlant=l.plant;
+      }
+    });
+    samples.sort((a,b)=>a-b);
+    return {samples:samples.length,median_mps:samples[samples.length>>1],p95_mps:samples[Math.floor(samples.length*.95)],
+      max_mps:samples.at(-1),max_height_error_m:Math.max(...height)};
   };
+  return pose;
 }
 
 function ballTexture(c,w,h){
@@ -174,7 +297,7 @@ export function football(scene,frames){
   const rgb=[],indexes=[];
   for(let i=0;i<steps;i++){
     const a=(1-i/steps)**1.25;
-    rgb.push(a,a*.94,a*.47,a,a*.81,a*.23);
+    rgb.push(a,a,a,a,a,a);
     const j=i*2;
     if(i>0)indexes.push(j-2,j-1,j,j,j-1,j+1);
   }
@@ -190,6 +313,8 @@ export function football(scene,frames){
     const b=frame.ball,pos=object.position;
     pos.set(b.x,b.z,-b.y);glow.position.copy(pos);object.rotation.set(b.rx,b.rz,-b.ry);
     drop.position.set(b.x,.018,-b.y); drop.material.opacity=.94-.22*b.z;
+    const tint=teams[b.touch<5?0:1];
+    trail.material.color.setHex(tint).multiplyScalar(3);haze.material.color.setHex(tint);
     let used=0,span=1;
     while(span<steps&&frames[index-span]?.seg===frame.seg&&frames[index-span].ball.trail)span++;
     for(let i=0;i<steps;i++){
