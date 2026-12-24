@@ -1,5 +1,5 @@
-import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v2';
-import {viewer} from './view.js?match=4v2';
+import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v3';
+import {viewer} from './view.js?match=4v3';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -28,67 +28,133 @@ function trigger(summary){
   if(/10s/i.test(reason))return '10s CHECK';
   return reason.match(/box entry|save|parry|goal|shot|kickoff|half time|post/i)?.[0].toUpperCase()||'CHECK';
 }
-function formation(parent,t){
+function svgNode(parent,type,props,text){
+  const item=document.createElementNS('http://www.w3.org/2000/svg',type);
+  for(const [k,v] of Object.entries(props))item.setAttribute(k,v);
+  if(text!==undefined)item.textContent=text;
+  parent.append(item);
+  return item;
+}
+const words=v=>v==='QUICK_ONE_TWO'?'QUICK 1-2':v.replaceAll('_',' ');
+const stance=t=>t?.keeper_plan??'STAY_HOME';
+function formation(parent,t,side){
   const col=add(parent,'div',undefined,'formation');
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 92 102');
-  svg.setAttribute('role','img');
-  svg.setAttribute('aria-label',t.formation+' · '+t.focus_flank+' attack');
-  col.append(svg);
-  function shape(type,props,content){
-    const item=document.createElementNS(svg.namespaceURI,type);
-    for(const [k,v] of Object.entries(props))item.setAttribute(k,v);
-    if(content!==undefined)item.textContent=content;
-    svg.append(item);
+  const plan=stance(t),rush=plan==='SWEEPER_RUSH';
+  const svg=svgNode(col,'svg',{viewBox:'0 0 136 132',role:'img',
+    'aria-label':t.formation+' · '+t.focus_flank+' attack · GK '+words(plan)});
+  const shape=(...args)=>svgNode(svg,...args);
+  shape('path',{d:'M4 4H132V128H4Z M4 66H132 M39 4V22H97V4 M39 128V110H97V128',class:'lines'});
+  shape('circle',{cx:68,cy:66,r:15,class:'lines'});
+  const lane={LEFT:17,CENTER:68,RIGHT:119}[t.focus_flank];
+  const rows=t.formation.split('-').map(Number);
+  const short=lane===68&&rows.at(-1)===1;
+  shape('path',{d:'M-9 9L0 1L9 9 M0 3V'+(short?'13':'28'),transform:'translate('+lane+' 6)',class:'flank'});
+  const numbers=[4,7,10,9];
+  function dot(group,x,y,number){
+    svgNode(group,'circle',{cx:x,cy:y,r:12.5,class:'dot'});
+    svgNode(group,'text',{x,y:y+5.3,'text-anchor':'middle'},number);
   }
-  shape('path',{d:'M4 4H88V98H4Z M4 51H88 M26 4V17H66V4 M26 98V85H66V98',class:'lines'});
-  shape('circle',{cx:46,cy:51,r:11,class:'lines'});
-  const lane={LEFT:11,CENTER:46,RIGHT:81}[t.focus_flank];
-  const length=lane!==46?47:t.formation.endsWith('-2')?25:10;
-  shape('path',{d:'M0 '+length+'V0 M-5 6L0 0L5 6',transform:'translate('+lane+' 6)',class:'flank'});
-  const rows=[1,...t.formation.split('-').map(Number)];
-  const numbers=[1,4,7,10,9];
   rows.forEach((count,row)=>{
-    for(let k=1;k<=count;k++){
-      const x=k*92/(count+1),y=90-row*64/(rows.length-1);
-      shape('circle',{cx:x,cy:y,r:7.7,class:'dot'});
-      shape('text',{x,y:y+3.3,'text-anchor':'middle'},numbers.shift());
+    const y=32+(rows.length-1-row)*(rows.length===3?28:49);
+    for(let k=0;k<count;k++){
+      // The sweeper needs room between the backs in a three-player row.
+      let x=68+(k-(count-1)/2)*(count===2?60:40);
+      const centerBack=rush&&row===0&&x===68;
+      if(centerBack&&count===1)x-=26;
+      dot(svg,x,centerBack&&count===3?66:y,numbers.shift());
     }
   });
-  add(col,'b',t.formation);
-  const gauge=add(col,'div',undefined,'gauge');
+  const keeper=shape('g',{class:'keeper'});
+  if(rush)svgNode(keeper,'path',{class:'arc',d:'M-17 3Q-15 -20 0 -17Q15 -20 17 3 M-6 17V24 M6 17V24'});
+  if(plan.startsWith('PROTECT'))svgNode(keeper,'path',{class:'arc',d:'M-17 4V-12L0 -18L17 -12V4'});
+  dot(keeper,0,0,1);
+  const post=plan==='PROTECT_NEAR'?1:plan==='PROTECT_FAR'?-1:0;
+  keeper.setAttribute('transform','translate(68 '+(rush?100:116)+')');
+  const caption=add(col,'div',undefined,'shape');
+  add(caption,'b',t.formation);
+  const gauge=add(caption,'div',undefined,'gauge');
+  col.dataset.press=t.pressing;
   for(let n=0;n<3;n++)add(gauge,'i',undefined,n<=['LOW','MID','HIGH'].indexOf(t.pressing)?'lit':'');
-  add(col,'small',t.pressing+' PRESS');
+  add(col,'small',t.pressing==='LOW'?'LOW BLOCK':t.pressing+' PRESS');
+  if(post)return f=>{
+    const near=-Math.sign(f.ball.y||1)*side*(f.half===2?-1:1);
+    keeper.setAttribute('transform','translate('+(68+post*near*23)+' 116)');
+  };
 }
+const icons={
+  attack_style:'M3 18L10 11L14 15L22 5M14 5H22V13',
+  ball_intent:'M3 5L10 12L3 19M12 5L19 12L12 19',
+  mark_target:'M12 4a8 8 0 1 0 .01 0M12 1V7M12 17V23M1 12H7M17 12H23M11 12H13',
+  keeper_plan:'M12 2L21 6V11Q21 18 12 22Q3 18 3 11V6ZM8 12L11 15L16 9'
+};
+const displays=[];
 export function coaching(seg){
   if(active===seg)return;
   active=seg;
   const s=match.segments[seg];
   cards.forEach((a,i)=>{
-    const c=s.coaches[i],t=c.tactic;
+    const t=s.coaches[i].tactic,prev=match.segments[seg-1]?.coaches[i].tactic;
+    const changed=k=>k==='keeper_plan'?stance(t)!==stance(prev):t[k]!==prev?.[k];
     a.replaceChildren();
-    formation(a,t);
-    const feed=add(a,'div',undefined,'feed');
-    const head=add(feed,'div',undefined,'coachHead');
+    const track=formation(a,t,i?-1:1);
+    const head=add(a,'div',undefined,'coachHead');
     add(head,'strong',clubs[i]);add(head,'small',models[i]);
-    add(head,'b',windowID(seg)+'/'+windows);
-    add(head,'span',trigger(s.trigger_summary));
-    add(feed,'div','“'+t.coaching_callout+'”','order');
-    const previous=match.segments[seg-1]?.coaches[i].tactic.coaching_callout;
-    const sub=add(feed,'div',previous?'“'+previous+'”':'','previous');
-    if(previous)sub.title=previous;
-    const tags=add(feed,'div',undefined,'tags');
-    for(const key of ['attack_style','ball_intent','mark_target']){
-      const value=t[key];
-      const target=key==='mark_target'&&match.rosters[teams[1-i]].players.find(p=>p.jersey===value);
-      const label=key==='mark_target'?(target?'MARK #'+value+' '+target.name:'ZONAL'):value.replaceAll('_',' ');
-      const pill=add(tags,'span',label,Object.hasOwn(c.changed_fields,key)?'changed':'held');
-      pill.title=key.replaceAll('_',' ').toUpperCase();
+    const check=add(a,'div',undefined,'check');
+    add(check,'b',windowID(seg)+'/'+windows);
+    add(check,'span',trigger(s.trigger_summary));
+    const order=add(a,'div',undefined,'order');
+    add(order,'div','“'+t.coaching_callout+'”');
+    const tags=add(a,'div',undefined,'tags');
+    const labels={formation:t.formation,pressing:t.pressing+' PRESS'};
+    for(const key of Object.keys(icons)){
+      if(key==='keeper_plan'&&!t.keeper_plan&&!changed(key))continue;
+      const target=match.rosters[teams[1-i]].players.find(p=>p.jersey===t.mark_target);
+      const label=key==='mark_target'?(target?'MARK #'+target.jersey+' '+target.name:'ZONAL'):
+        key==='keeper_plan'?'GK: '+words(stance(t)):words(t[key]);
+      labels[key]=label;
+      const pill=add(tags,'span',undefined,changed(key)?'changed':'held');
+      pill.title=words(key).toUpperCase();
+      const icon=svgNode(pill,'svg',{viewBox:'0 0 24 24','aria-hidden':'true'});
+      svgNode(icon,'path',{d:icons[key]});
+      add(add(pill,'b'),'em',label);
     }
-    const exec=add(feed,'div',undefined,'execution');
-    add(exec,'strong','LIVE:');add(exec,'code');
+    const exec=add(a,'div',undefined,'execution');
+    add(exec,'strong','LIVE:');
+    const code=add(add(exec,'code'),'span');
+    // Prioritize a new shape and the most consequential accompanying order.
+    const keys=['formation','keeper_plan','pressing','ball_intent','attack_style'].filter(changed);
+    const alert=keys.length&&prev?add(a,'div',undefined,'switch'):null;
+    if(alert){
+      const line=add(alert,'div');
+      add(line,'strong',clubs[i]+' SWITCH → ');
+      add(line,'b',keys.slice(0,keys.includes('formation')?2:1).map(k=>labels[k]).join(' · '));
+    }
+    displays[i]={track,code,alert};
+    fitCard(a);
   });
 }
+// Preserve the full source quote. Condense only if it needs a third line.
+function fitCard(a){
+  for(const wrap of a.querySelectorAll('.order,.tags b,.switch')){
+    if(!wrap.clientWidth)continue;
+    const quote=wrap.firstChild;
+    quote.style.cssText='';
+    const max=2*parseFloat(getComputedStyle(quote).lineHeight)+1;
+    const width=wrap.clientWidth-2*parseFloat(getComputedStyle(wrap).paddingLeft);
+    if(quote.offsetHeight>max||quote.scrollWidth>width){
+      let w=Math.max(width,quote.scrollWidth);
+      do { w+=2;quote.style.width=w+'px'; } while(quote.offsetHeight>max&&w<width*3);
+      quote.style.transform='scaleX('+width/w+')';
+    }
+  }
+}
+function fitAction(text){
+  const scale=Math.min(1,text.parentNode.clientWidth/text.offsetWidth);
+  text.style.transform='scaleX('+scale+')';
+}
+window.addEventListener('resize',()=>cards.forEach(a=>{
+  if(a.children.length){fitCard(a);fitAction(a.querySelector('code span'));}
+}));
 
 // Expand the stopped tail of each goal without consuming kickoff frames.
 let director=true,mode=0;
@@ -119,9 +185,25 @@ export function broadcast(f,on=director){
   const halfTime=atHalfTime(f)&&!replay;
   return {live,scene,replay,angle,halfTime,clock:(ticks+1)/match.hz};
 }
-export function updateCards(f){
+export function updateCards(f,tick=toAir(match.segments[f.seg].start_frame)){
   coaching(f.seg);
-  cards.forEach((a,i)=>set(a.querySelector('code'),f.engine_exec[teams[i]].replace(" -> "," → ")));
+  const age=(tick-toAir(match.segments[f.seg].start_frame))/match.hz;
+  displays.forEach(({track,code,alert},i)=>{
+    const action=f.engine_exec[teams[i]].replace(" -> "," → ");
+    if(code.textContent!==action){
+      set(code,action);
+      fitAction(code);
+    }
+    track?.(f);
+    if(alert){
+      alert.hidden=age>=2.2;
+      if(!alert.hidden)alert.style.opacity=Math.max(0,Math.min(1,.2+age*7,(2.2-age)*4));
+    }
+    if(document.body.classList.contains('recording')){
+      cards[i].style.setProperty('--lane',(-1.5+1.5*Math.cos(tick*.17))+'px');
+      cards[i].style.setProperty('--pop',age<.38?1+.025*Math.sin(age*Math.PI/.38):1);
+    }
+  });
 }
 function hud({live:f,scene,replay,angle,halfTime,clock}){
   const i=Math.floor(time),final=time===last,e=f.last,goal=e?.event==='Goal';
@@ -148,7 +230,7 @@ function hud({live:f,scene,replay,angle,halfTime,clock}){
     score.hidden=!goal;
     set(score,(final?'FULL TIME   ·   ':'')+clubs[0]+'  '+f.score.join(' – ')+'  '+clubs[1]);
   }
-  updateCards(f);
+  updateCards(f,toAir(time));
 }
 function draw(){
   changed=false;

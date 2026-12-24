@@ -1,4 +1,4 @@
-import packed from './match4_replay_data.js?match=4v2';
+import packed from './match4_replay_data.js?match=4v3';
 const archive=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
 const source=new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip'));
 const raw=await new Response(source).arrayBuffer();

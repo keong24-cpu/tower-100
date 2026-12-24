@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 const white = 0xe7f2fc, pi = Math.PI;
-import match from './match.js?match=4v2';
+import match from './match.js?match=4v3';
 let seed = 7401;
 function random() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
