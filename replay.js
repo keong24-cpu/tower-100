@@ -57,6 +57,23 @@ export function coaching(seg){
   });
 }
 
+function teamExec(f,i){
+  const team=teams[i];
+  if(f.engine_exec.startsWith(team))return f.engine_exec;
+  const squad=f.players.slice(i*5,i*5+5);
+  if(squad[0].dive>0.05)return team+' #1 -> DIVING SAVE';
+  let best=2,bestD=1e9,bestSpeed=0;
+  for(let k=1;k<5;k++){
+    const p=squad[k],d=Math.hypot(p.x-f.ball.x,p.y-f.ball.y);
+    if(d<bestD){bestD=d;best=k+1;bestSpeed=p.speed;}
+  }
+  const t=match.segments[f.seg].coaches[i].tactic;
+  if(bestD<5.5&&bestSpeed>2.5)return team+' #'+best+' -> PRESSING BALL';
+  if(t.pressing==='HIGH')return team+' #'+best+' -> HIGH PRESS'+(t.mark_target?' · MARK #'+t.mark_target:'');
+  if(t.pressing==='LOW'||t.formation==='3-1')return team+' -> LOW BLOCK ('+t.formation+')';
+  return team+' #'+best+' -> TRACKING · '+(t.mark_target?'MARK #'+t.mark_target:t.formation);
+}
+
 function hud(f,i){
   const final=i===last,goal=f.last?.event==='Goal';
   set($('score'),f.score.join(' – '));set($('clock'),stamps(f.clock));
@@ -76,7 +93,7 @@ function hud(f,i){
     set(caption,f.score.join(' – ')+(final?'   FULL TIME':''));
   }
   coaching(f.seg);
-  for(const a of cards)set(a.querySelector('code'),f.engine_exec);
+  cards.forEach((a,idx)=>set(a.querySelector('code'),teamExec(f,idx)));
 }
 function play(on){
   if(on&&time===last)time=0;
