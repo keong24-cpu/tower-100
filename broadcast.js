@@ -1,4 +1,4 @@
-import match,{frames,goals,interval} from './match.js?match=4v5';
+import match,{frames,goals,interval} from './match.js?match=4v6';
 
 const {teams,score,stats}=match.summary;
 const clubs=['GEMINI','GPT'],colors=['blue','green'];

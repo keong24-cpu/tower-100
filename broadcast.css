@@ -38,8 +38,8 @@
 [data-mode=shorts9x16] #score{grid-column:2;font-size:4.9cqw;padding:0 4cqw}
 [data-mode=shorts9x16] .subpill{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:1.3cqw}
 [data-mode=shorts9x16] .subpill .lockup{font-size:2.1cqw}
-[data-mode=shorts9x16] .subpill #clock{border-right:1px solid #607082}
-[data-mode=shorts9x16] #clock{justify-content:end;background:none;font-size:2.65cqw;gap:1.2cqw;padding-right:1.2cqw}
+[data-mode=shorts9x16] .subpill #clock:after{content:"·";color:#c7d6e9}
+[data-mode=shorts9x16] #clock{justify-content:end;background:none;font-size:2.65cqw;gap:1.2cqw}
 [data-mode=shorts9x16] #clock.air:before{display:block;font-size:2cqw}
 [data-mode=shorts9x16] #rule{justify-content:start;font-size:2.25cqw;white-space:pre;color:#c7d6e9}
 [data-mode=shorts9x16] :is(#moment,#replayFlag){transform:translateX(-50%);top:auto;bottom:3.4dvh;left:44.5%;right:auto;white-space:nowrap;border-radius:1cqw;border-left-width:.65cqw;min-width:0}

@@ -1,6 +1,6 @@
-import {standings,spotlight,bookend} from './broadcast.js?match=4v5';
-import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v5';
-import {viewer} from './view.js?match=4v5';
+import {standings,spotlight,bookend} from './broadcast.js?match=4v6';
+import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v6';
+import {viewer} from './view.js?match=4v6';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -24,7 +24,6 @@ function select(parent,i){
 }
 const cards=document.querySelectorAll('article');
 const clubs=['GEMINI','GPT'],models=['CARBON','6.3 ASTRA'];
-const windows=match.segments.length;
 for(const badge of document.querySelectorAll('.verified'))set(badge,'MATCH 01 · 100% BLIND AI · SHA-256 VERIFIED');
 $('seek').max=last;
 const windowID=i=>'W'+String(i+1).padStart(2,'0');
@@ -335,7 +334,7 @@ function log(index){
   disclosure($('context'),'Final match summary',JSON.stringify(match.summary,null,2));
 }
 $('checksum').querySelector('code').textContent=match.proof.head_sha256;
-match.segments.forEach((s,i)=>add($('windows'),'option',windowID(i)+'/'+windows+' · '+stamps(s.clock)));
+match.segments.forEach((s,i)=>add($('windows'),'option',windowID(i)+' · '+stamps(s.clock)));
 $('windows').onchange=()=>log($('windows').selectedIndex);
 $('back').onclick=()=>log($('windows').selectedIndex-1);
 $('next').onclick=()=>log($('windows').selectedIndex+1);
