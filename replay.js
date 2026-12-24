@@ -1,5 +1,5 @@
-import match,{frames,sample} from './match.js';
-import {viewer} from './view.js';
+import match,{frames,sample} from './match.js?match=3';
+import {viewer} from './view.js?match=3';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -17,27 +17,51 @@ function add(parent,tag,value,cls){
 function select(parent,i){
   Array.from(parent.children).forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
 }
-function coaching(seg){
+const cards=document.querySelectorAll('article');
+const fields=['formation','pressing','focus_flank','mark_target','attack_style','ball_intent'];
+const windowID=i=>'W'+String(i+1).padStart(2,'0');
+function entry(parent,index,i,cls){
+  const s=match.segments[index];
+  const line=add(parent,'div',undefined,cls);
+  if(!s)return;
+  add(line,'time','['+stamps(s.clock)+']');
+  add(line,'span','“'+s.coaches[i].tactic.coaching_callout+'”');
+}
+export function coaching(seg){
   if(active===seg)return;
   active=seg;
-  document.querySelectorAll('article').forEach((a,i)=>{
-    const t=match.segments[seg].coaches[i].tactic;
+  const s=match.segments[seg];
+  cards.forEach((a,i)=>{
+    const c=s.coaches[i];
     a.replaceChildren();
-    const row=add(a,'div');
-    add(row,'strong',t.coach+' COACH');
-    for(const v of [t.formation,t.pressing+' PRESS',t.attack_style.replaceAll('_',' ')])add(row,'span',v);
-    add(a,'p',t.coaching_callout);
+    const head=add(a,'div',undefined,'coachHead');
+    add(head,'strong',teams[i]+' COACH');
+    add(head,'b','LIVE PROMPT · '+windowID(seg)+'/99');
+    add(head,'span',s.trigger_summary);
+    const feed=add(a,'div',undefined,'feed');
+    entry(feed,seg,i,'order');
+    const tags=add(feed,'div',undefined,'tags');
+    for(const key of fields){
+      const value=c.tactic[key],newOrder=Object.hasOwn(c.changed_fields,key);
+      const label=key==='mark_target'?(value?'MARK #'+value:'NO MARK'):
+        key==='pressing'?value+' PRESS':value;
+      const pill=add(tags,'span',label,newOrder?'changed':'held');
+      pill.title=key+' = '+JSON.stringify(value)+(newOrder?' (changed)':' (held)');
+    }
+    entry(feed,seg-1,i,'previous');
+    const exec=add(a,'div',undefined,'execution');
+    add(exec,'strong','ENGINE EXEC:');
+    add(exec,'code');
+    add(exec,'small',Object.keys(c.changed_fields).length+' CHANGED');
+    add(a,'div',undefined,'flash');
   });
 }
-Array.from($('coachTabs').children).forEach((b,i)=>{
-  b.onclick=()=>{select($('coachTabs'),i);document.querySelectorAll('article').forEach((a,j)=>a.classList.toggle('selected',i===j));};
-});
 
 function hud(f,i){
   const final=i===last,goal=f.last?.event==='Goal';
   set($('score'),f.score.join(' – '));set($('clock'),stamps(f.clock));
-  set($('rule'),final?'FULL TIME':'FIRST TO 3');
-  set($('frame'),'F '+String(i).padStart(4,'0'));
+  set($('rule'),final?'FULL TIME':'5v5');
+  set($('frame'),'F '+String(i).padStart(5,'0'));
   set($('touch'),teams[+(f.ball.touch>=5)]+'  #'+(f.ball.touch%5+1));
   $('seek').value=i;$('fill').style.width=(time*100/last)+'%';
   $('seek').setAttribute('aria-valuetext',stamps(f.clock)+' frame '+i);
@@ -52,6 +76,7 @@ function hud(f,i){
     set(caption,f.score.join(' – ')+(final?'   FULL TIME':''));
   }
   coaching(f.seg);
+  for(const a of cards)set(a.querySelector('code'),f.engine_exec);
 }
 function play(on){
   if(on&&time===last)time=0;
@@ -79,25 +104,23 @@ function animate(now){
 document.addEventListener('visibilitychange',()=>{prior=null;});
 $('play').onclick=()=>play(!playing);
 $('seek').oninput=e=>seek(+e.target.value);
-const media=matchMedia('(max-width:790px)');
-function markers(){
-  $('markers').replaceChildren();
-  const groups=Map.groupBy(match.events.filter(e=>['Goal','Save','Parry','Tactical Switch'].includes(e.event)),e=>e.frame);
-  for(const [frame,events] of groups){
-    const e=events[0],f=frames[frame],goal=e.event==='Goal',sw=e.event==='Tactical Switch';
-    const score=f.score.join('–');
-    const tag=goal?score:sw?(media.matches?'T':'TACTIC ')+(f.seg+1):e.event.toUpperCase();
-    const cls=goal?'goal '+(e.team==='GPT'?'green':'orange'):sw?'minor':'minor stop';
-    const b=add($('markers'),'button',tag,cls);
-    b.style.left=(frame*100/last)+'%';
-    b.dataset.frame=frame;
-    if(frame===0&&!media.matches)b.style.transform='translateX(-18%)';
-    b.title=stamps(e.clock)+' • '+events.map(v=>v.team).join(' + ')+' '+e.event+(goal?' '+score:'')+' • F'+frame;
-    b.setAttribute('aria-label',b.title);
-    b.onclick=()=>seek(frame);
-  }
+const jumps=[0];
+for(const s of match.segments){
+  const tick=add($('markers'),'i');
+  tick.style.left=(s.start_frame*100/last)+'%';
 }
-media.addEventListener('change',markers);markers();
+for(const e of match.events.filter(e=>e.event==='Goal')){
+  const frame=e.frame,score=frames[frame].score.join('–');
+  const b=add($('markers'),'button',stamps(e.clock)+' · '+score,'goal '+(e.team==='GPT'?'green':'orange'));
+  b.style.left=(frame*100/last)+'%';
+  b.dataset.frame=frame;
+  b.title=stamps(e.clock)+' · '+e.team+' '+score;
+  b.setAttribute('aria-label',b.title);
+  b.onclick=()=>seek(frame);
+  jumps.push(frame);
+}
+jumps.push(frames.findIndex(f=>f.clock>=465));
+Array.from($('jumps').children).forEach((b,i)=>b.onclick=()=>seek(jumps[i]));
 function goalLabel(side){set($('end'),(side>0?'RIGHT':'LEFT')+' GOAL ⇄');}
 function camera(i){
   select($('cameras'),i);set($('view').lastElementChild,names[i]);
@@ -114,28 +137,36 @@ function disclosure(parent,title,text,open=false){
 }
 function log(index){
   const seg=match.segments[index];
-  select($('segments'),index);
+  $('windows').selectedIndex=index;
+  $('back').disabled=!index;
+  $('next').disabled=index===match.segments.length-1;
   $('submissions').replaceChildren();$('context').replaceChildren();
   $('logBody').scrollTop=0;
   for(const [i,c] of seg.coaches.entries()){
     const col=add($('submissions'),'div',undefined,i?'green':'orange');
-    add(col,'h2',teams[i]+' COACH　 /　 '+c.tactic.formation);
-    add(col,'p',c.tactic.reasoning);
-    disclosure(col,'Raw submission · JSON',c.raw,true);
-    disclosure(col,'Public stats seen by '+teams[i],JSON.stringify(c.stats,null,2));
-    disclosure(col,'Full prompt',c.prompt);
-    disclosure(col,'Submission SHA-256',c.sha256);
+    add(col,'h2',teams[i]+' COACH  /  '+windowID(index));
+    disclosure(col,'Prompt received',c.prompt,true);
+    disclosure(col,'Coach response · JSON',c.raw,true);
+    disclosure(col,'Changed fields',JSON.stringify(c.changed_fields,null,2));
+    disclosure(col,'Prompt and response SHA-256',c.prompt_sha256+'\n'+c.sha256);
   }
-  disclosure($('context'),'Segment '+(index+1)+' SHA-256',seg.head);
+  disclosure($('context'),'Window chain · SHA-256',JSON.stringify({
+    segment:seg.segment,start_frame:seg.start_frame,end_frame:seg.end_frame,
+    trigger_summary:seg.trigger_summary,stop_summary:seg.stop_summary,
+    previous_sha256:seg.previous_sha256,head_sha256:seg.head_sha256
+  },null,2),true);
   disclosure($('context'),'Proof manifest',JSON.stringify(match.proof,null,2));
   disclosure($('context'),'Final match summary',JSON.stringify(match.summary,null,2));
 }
 $('checksum').querySelector('code').textContent=match.proof.head_sha256;
-match.segments.forEach((s,i)=>{
-  const b=add($('segments'),'button','S'+(i+1));
-  b.title='Segment '+(i+1)+' • '+stamps(frames[s.start].clock);
-  b.onclick=()=>log(i);
-});
+match.segments.forEach((s,i)=>add($('windows'),'option',windowID(i)+'/99 · '+stamps(s.clock)));
+$('windows').onchange=()=>log($('windows').selectedIndex);
+$('back').onclick=()=>log($('windows').selectedIndex-1);
+$('next').onclick=()=>log($('windows').selectedIndex+1);
+$('watch').onclick=()=>{
+  seek(match.segments[$('windows').selectedIndex].start_frame);
+  resume=true;$('brain').close();
+};
 $('inspect').onclick=()=>{
   resume=playing;play(false);log(frames[Math.floor(time)].seg);$('brain').showModal();
 };
@@ -154,4 +185,4 @@ document.addEventListener('keydown',e=>{
   }
   if(/^[1-4]$/.test(e.key))camera(+e.key-1);
 });
-camera(0);play(false);requestAnimationFrame(animate);
+camera(0);play(true);requestAnimationFrame(animate);

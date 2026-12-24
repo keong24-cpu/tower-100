@@ -2,7 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from './vendor3d/OrbitControls.js';
 import {stadium,paint} from './stadium.js';
 import {football,players} from './squad.js';
-import match,{frames} from './match.js';
+import match,{frames} from './match.js?match=3';
 
 function tactical(scene){
   const group=new T.Group();scene.add(group);
@@ -56,7 +56,7 @@ function tactical(scene){
 }
 
 export function viewer(canvas,invalidate){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'default'});
   const scene=new T.Scene(),stadiumView=stadium(scene),pose=players(scene),ball=football(scene,frames),map=tactical(scene);
   const perspective=new T.PerspectiveCamera(43,1,.08,150);
   const overhead=new T.OrthographicCamera(-22,22,13,-13,.1,130);
@@ -68,7 +68,7 @@ export function viewer(canvas,invalidate){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     mobile=w/h<1.08;ratio=w/h;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2600000/(w*h))));
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(2600000/(w*h))));
     renderer.setSize(w,h,false);
     perspective.aspect=ratio;perspective.updateProjectionMatrix();invalidate();
   }
@@ -91,7 +91,7 @@ export function viewer(canvas,invalidate){
     let camera=perspective;
     if(mode===1){
       camera=overhead;
-      const h=mobile?Math.max(27.9,14/ratio):Math.max(14.2,22.6/ratio);
+      const h=mobile?Math.max(27.9,14/ratio):Math.max(15.55,22.6/ratio);
       Object.assign(camera,{left:-h*ratio,right:h*ratio,top:h,bottom:-h});
       camera.position.set(0,34,mobile?.01:5);
       camera.up.set(mobile?1:0,0,mobile?0:-1);camera.lookAt(0,0,0);camera.updateProjectionMatrix();

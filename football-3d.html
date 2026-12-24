@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AI Arena • CLAUDE vs GPT | 5v5 Match Replay</title>
+<title>AI Arena | CLAUDE vs GPT · Match 3 · 99 Live AI Windows</title>
+<meta name="replay" content="v3">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./arena.css">
+<link rel="stylesheet" href="./arena.css?match=3">
 <script type="importmap">{"imports":{"three":"./vendor3d/three.module.js"}}</script>
-<script type="module" src="./replay.js"></script>
+<script type="module" src="./replay.js?match=3"></script>
 </head>
 <body>
 <main>
 <section id="stadium" aria-label="Stadium replay">
 <canvas id="pitch" aria-label="Interactive 3D football match"></canvas>
 <header>
-<div class="scorebar">
+<div class="bug"><div class="scorebar">
 <div class="team orange">CLAUDE</div><strong id="score">0 – 0</strong><div class="team green">GPT</div>
-<time id="clock">00:00</time><span id="rule">FIRST TO 3</span>
-</div>
+<time id="clock">00:00</time><span id="rule">5v5</span>
+</div><div class="verified">99 LIVE AI WINDOWS · SHA-256 VERIFIED</div></div>
 <div id="brand"><svg viewBox="0 0 44 35"><path d="M0 32 19 2h8L8 32zm12 0L31 2h8L20 32zm12 0 10-16 9 16z"/></svg>AI ARENA</div>
 </header>
 <div id="moment" hidden><span></span><b></b><small></small></div>
@@ -28,20 +29,20 @@
 <div id="loading">LOADING REPLAY</div>
 </section>
 <section id="coaches" aria-label="Live coach instructions">
-<div id="coachTabs"><button class="orange" aria-pressed="true">CLAUDE COACH</button><button class="green" aria-pressed="false">GPT COACH</button></div>
-<article class="orange selected"></article><article class="green"></article>
+<article class="orange"></article><article class="green"></article>
 </section>
 <footer>
 <div id="timeline">
 <div class="rail"><div id="fill"></div></div>
-<input id="seek" type="range" min="0" max="4470" step="1" value="0" aria-label="Replay frame">
+<input id="seek" type="range" min="0" max="14549" step="1" value="0" aria-label="Replay frame">
 <div id="markers"></div>
+<div id="jumps"><button>KICKOFF</button><button class="orange">GOAL 1–0</button><button class="green">GOAL 1–1</button><button>FINAL 15s</button></div>
 </div>
 <nav aria-label="Playback controls">
 <div id="playback">
 <button id="play" title="Play or pause (Space)" aria-label="Play"></button>
 <span id="frame"></span>
-<label id="rate"><select aria-label="Playback speed" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+<label id="rate"><select aria-label="Playback speed" id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
 </div>
 <div id="cameras" aria-label="Camera angles">
 <button title="TV broadcast" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg>TV</button>
@@ -54,8 +55,8 @@
 </footer>
 </main>
 <dialog id="brain" aria-labelledby="logTitle">
-<div class="dialogHeader"><div><small>AI ARENA　 /　 MATCH 02</small><h1 id="logTitle">AI BRAIN LOG</h1></div><button id="close" aria-label="Close log">×</button></div>
-<div id="segments"></div>
+<div class="dialogHeader"><div><small>AI ARENA　 /　 MATCH 03</small><h1 id="logTitle">AI BRAIN LOG</h1></div><button id="close" aria-label="Close log">×</button></div>
+<div id="segments"><button id="back" aria-label="Previous window">‹</button><select id="windows" aria-label="Coaching window"></select><button id="next" aria-label="Next window">›</button><button id="watch">WATCH WINDOW</button></div>
 <div id="logBody">
 <div id="checksum"><small>SHA-256　 /　 MATCH HEAD</small><code></code></div>
 <div id="submissions"></div>
