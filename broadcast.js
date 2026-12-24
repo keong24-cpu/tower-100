@@ -1,4 +1,4 @@
-import match,{frames,goals,interval} from './match.js?match=4v4';
+import match,{frames,goals,interval} from './match.js?match=4v5';
 
 const {teams,score,stats}=match.summary;
 const clubs=['GEMINI','GPT'],colors=['blue','green'];
@@ -70,8 +70,9 @@ export function bookend(type,add,table,stamps){
   document.body.classList.toggle('covered',!panel.hidden);
   if(panel.hidden)return;
   const ht=type==='ht'?intervalData():null,intro=type==='intro';
-  const heading=intro?'AI SPORTS ARENA  ·  SEASON 1':ht?'HALF-TIME  ·  04:00':'FULL TIME';
-  add(panel,'div',heading,'headline');
+  const heading=add(panel,'div',undefined,'headline');
+  heading.append(document.querySelector('#brand .lockup').cloneNode(true));
+  add(heading,'span',intro?'· SEASON 1':ht?'· HALF-TIME · 04:00':'· FULL TIME');
   const row=add(panel,'div',undefined,'matchup');
   for(const [i,club] of clubs.entries()){
     if(i)add(row,'strong',intro?'VS':(ht?.score??score).join(' – '));

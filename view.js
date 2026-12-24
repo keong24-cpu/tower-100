@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {OrbitControls} from './vendor3d/OrbitControls.js?match=4v4';
-import {stadium,paint} from './stadium.js?match=4v4';
-import {football,players} from './squad.js?match=4v4';
-import match,{frames,lineup} from './match.js?match=4v4';
+import {OrbitControls} from './vendor3d/OrbitControls.js?match=4v5';
+import {stadium,paint} from './stadium.js?match=4v5';
+import {football,players} from './squad.js?match=4v5';
+import match,{frames,lineup} from './match.js?match=4v5';
 
 export const direction=(j,half)=>(j?-1:1)*(half===2?-1:1);
 function tactical(scene,canvas){

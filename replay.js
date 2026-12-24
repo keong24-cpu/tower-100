@@ -1,6 +1,6 @@
-import {standings,spotlight,bookend} from './broadcast.js?match=4v4';
-import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v4';
-import {viewer} from './view.js?match=4v4';
+import {standings,spotlight,bookend} from './broadcast.js?match=4v5';
+import match,{frames,sample,goals,lineup,interval} from './match.js?match=4v5';
+import {viewer} from './view.js?match=4v5';
 
 const $=id=>document.getElementById(id);
 const teams=match.summary.teams, last=frames.length-1;
@@ -25,13 +25,13 @@ function select(parent,i){
 const cards=document.querySelectorAll('article');
 const clubs=['GEMINI','GPT'],models=['CARBON','6.3 ASTRA'];
 const windows=match.segments.length;
-for(const badge of document.querySelectorAll('.verified'))set(badge,'MATCH 01 · '+windows+' WINDOWS · SHA-256 VERIFIED');
+for(const badge of document.querySelectorAll('.verified'))set(badge,'MATCH 01 · 100% BLIND AI · SHA-256 VERIFIED');
 $('seek').max=last;
 const windowID=i=>'W'+String(i+1).padStart(2,'0');
 function trigger(summary){
   const reason=summary.split('|')[1]||summary;
-  if(/10s/i.test(reason))return '10s CHECK';
-  return reason.match(/box entry|save|parry|goal|shot|kickoff|half time|post/i)?.[0].toUpperCase()||'CHECK';
+  if(/10s/i.test(reason))return 'LIVE CHECK';
+  return reason.match(/box entry|save|parry|goal|shot|kickoff|half time|post/i)?.[0].toUpperCase()||'LIVE CHECK';
 }
 function svgNode(parent,type,props,text){
   const item=document.createElementNS('http://www.w3.org/2000/svg',type);
@@ -105,7 +105,6 @@ export function coaching(seg){
     const head=add(a,'div',undefined,'coachHead');
     add(head,'strong',clubs[i]);add(head,'small',models[i]);
     const check=add(a,'div',undefined,'check');
-    add(check,'b',windowID(seg)+'/'+windows);
     add(check,'span',trigger(s.trigger_summary));
     const order=add(a,'div',undefined,'order');
     add(order,'div','“'+t.coaching_callout+'”');
@@ -239,7 +238,7 @@ function hud({live:f,scene,replay,angle,halfTime,clock}){
   if(vertical())featured=spotlight(i,cards);
   updateCards(f,toAir(time));
   if(vertical()&&(previous!==featured||segment!==active))fitCard(cards[featured]);
-  if(clean())set($('rule'),vertical()?'·  AI vs AI 5v5  ·  100% BLIND AI':'5v5');
+  if(clean())set($('rule'),vertical()?'·  100% BLIND AI':'5v5');
 }
 function draw(){
   changed=false;
@@ -467,10 +466,12 @@ function setMode(next){
   format=next;
   document.body.dataset.mode=next;
   document.body.classList.toggle('broadcast',clean());
-  $('brand').lastChild.textContent=clean()?'AI SPORTS ARENA':'AI ARENA';
   const bar=document.querySelector('.scorebar');
   const pill=bar.querySelector('.subpill');
-  if(vertical()&&!pill)add(bar,'div',undefined,'subpill').append($('clock'),$('rule'));
+  if(vertical()&&!pill){
+    const badge=document.querySelector('#brand .lockup').cloneNode(true);
+    add(bar,'div',undefined,'subpill').append($('clock'),badge,$('rule'));
+  }
   if(!vertical()&&pill)pill.replaceWith($('clock'),$('rule'));
   if(clean()){
     if($('brain').open)$('brain').close();
